@@ -199,7 +199,7 @@ async function doLogout() {
   try {
     await sb.auth.signOut();
   } finally {
-    currentUser = ''; currentEmail = ''; isManager = false; isBackupResponsible = false;
+    currentUser = ''; currentEmail = ''; isManager = false; isBackupResponsible = false; isLabAdmin = false;
     // v172: the poll timer used to survive logout, so it kept hitting the API
     // every 60s with an empty currentUser — visible in the edge logs as task
     // queries with no assigned_to filter, running against a dead session.
@@ -210,6 +210,7 @@ async function doLogout() {
     LEAVE_DAYS = {};
     PUBLIC_HOLIDAYS = [];
     if (typeof resetLearningState === 'function') resetLearningState();
+    if (typeof resetLabMap === 'function') resetLabMap();
     // v195: the next person on this device starts on the current year.
     if (typeof _lvTeamYear !== 'undefined') _lvTeamYear = null;
     if (typeof Sentry !== 'undefined') { try { Sentry.setUser(null); } catch (e) {} }
@@ -254,7 +255,7 @@ async function doChangePassword() {
 // Look up the user_profiles row for the signed-in user
 async function fetchUserProfile(authUser) {
   const {data, error} = await sb.from('user_profiles')
-    .select('user_id,email,employee_name,is_manager,is_backup_responsible')
+    .select('user_id,email,employee_name,is_manager,is_backup_responsible,is_lab_admin')
     .or('user_id.eq.'+authUser.id+',email.eq.'+authUser.email).limit(1);
   if (error || !data || !data.length) return null;
   return data[0];
@@ -288,6 +289,7 @@ async function initAppFromUser(authUser) {
   currentEmail = profile.email || authUser.email;
   isManager    = !!profile.is_manager;
   isBackupResponsible = !!profile.is_backup_responsible;
+  isLabAdmin   = !!profile.is_lab_admin;
   // v97: attribute Sentry errors to the logged-in employee. Username +
   // email only — never any token. Region is derived from KSA_EMP since
   // it's not a column on the profile.

@@ -61,7 +61,7 @@
   Sentry.init({
     dsn: 'https://f3f1bff6420c01036025b7cb2a083b46@o4511426676916224.ingest.de.sentry.io/4511488467337296',
     environment: host === 'netsec-portal.pages.dev' ? 'production' : 'development',
-    release: 'netsec-portal@v216',
+    release: 'netsec-portal@v217',
 
     // Performance: sample 10% of transactions. Sentry free tier = 10k/month.
     tracesSampleRate: 0.1,
@@ -464,6 +464,8 @@
       <div class="sidebar-subitem" id="sbi-inventory-log"     onclick="navigateSub('inventory','log')"><i data-lucide="history" class="sidebar-subicon"></i>Activity Log</div>
     </div>
   </div>
+
+  <div class="sidebar-item" id="tab-labmap" onclick="showScreen('labmap');closeSidebarOnMobile()"><i data-lucide="network" class="sidebar-icon"></i>Lab Map</div>
 
   <!-- ── TEAM: external-facing showcase + internal portfolio + RFP playbook ── -->
   <div class="sidebar-section-label">Team</div>
@@ -1976,6 +1978,52 @@
 </div><!-- /screen-skills -->
 
 <!-- SKILL ADD/EDIT MODAL -->
+<!-- ══ LAB MAP MODALS (v217) ══ -->
+<div class="modal-overlay" id="lab-modal">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-title" id="lab-modal-title">Add device</div>
+    <div class="alert alert-error" id="lab-modal-error" style="display:none;margin-bottom:10px"></div>
+    <div class="form-grid">
+      <div class="form-group"><label for="lab-f-name">Name *</label><input type="text" id="lab-f-name" maxlength="60"></div>
+      <div class="form-group"><label for="lab-f-role">Role</label><input type="text" id="lab-f-role" maxlength="120"></div>
+      <div class="form-group"><label for="lab-f-ip">IP address</label><input type="text" id="lab-f-ip" maxlength="15" placeholder="10.0.0.10"></div>
+      <div class="form-group"><label for="lab-f-group">Group</label><input type="text" id="lab-f-group" maxlength="40" list="lab-f-groups"><datalist id="lab-f-groups"></datalist></div>
+      <div class="form-group full"><label>Actions</label><div class="lab-checks">
+        <label class="lab-check"><input type="checkbox" id="lab-f-p-rdp">RDP</label>
+        <label class="lab-check"><input type="checkbox" id="lab-f-p-ssh">SSH</label>
+        <label class="lab-check"><input type="checkbox" id="lab-f-p-https">Web (https)</label>
+        <label class="lab-check"><input type="checkbox" id="lab-f-p-http">Web (http)</label>
+      </div></div>
+      <div class="form-group"><label for="lab-f-rdpuser">RDP username</label><input type="text" id="lab-f-rdpuser" maxlength="100" autocomplete="off"></div>
+      <div class="form-group"><label for="lab-f-sshuser">SSH username</label><input type="text" id="lab-f-sshuser" maxlength="64" autocomplete="off"></div>
+      <div class="form-group full"><label class="lab-check"><input type="checkbox" id="lab-f-legacy">Old device: use legacy SSH options</label></div>
+      <div class="form-group full"><label for="lab-f-web">Web address</label><input type="text" id="lab-f-web" maxlength="300" placeholder="Blank = the IP address"></div>
+      <div class="form-group full"><label for="lab-f-extra">Extra links <span class="dim" style="font-weight:400">(one per line: Name | https://address)</span></label><textarea id="lab-f-extra" rows="2" style="resize:vertical"></textarea></div>
+      <div class="form-group full"><label>Lines to</label><div class="lab-checks lab-checks-scroll" id="lab-f-links"></div></div>
+      <div class="form-group full"><label for="lab-f-notes">Notes <span class="dim" style="font-weight:400">(never passwords)</span></label><textarea id="lab-f-notes" rows="2" maxlength="1000" style="resize:vertical"></textarea></div>
+      <div class="form-group"><label for="lab-f-sort">Sort order</label><input type="number" id="lab-f-sort"></div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn btn-ghost" onclick="closeLabForm()">Cancel</button>
+      <button type="button" class="btn btn-primary" id="lab-save-btn" onclick="saveLabDevice()"><i data-lucide="check" class="btn-icon"></i>Save</button>
+    </div>
+  </div>
+</div>
+<div class="modal-overlay" id="lab-setup-modal">
+  <div class="modal" style="max-width:560px">
+    <div class="modal-title">Set up SSH on this PC</div>
+    <ol class="lab-steps">
+      <li>Download the setup file: <a href="/tools/netsecssh-setup.ps1" download="netsecssh-setup.ps1">netsecssh-setup.ps1</a></li>
+      <li>Open <b>PowerShell</b> from the Start menu, paste this and press Enter:
+        <code class="lab-cmd" id="lab-setup-cmd">powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\netsecssh-setup.ps1"</code>
+        <button type="button" class="btn btn-ghost btn-sm" onclick="copyLabSetupCmd()"><i data-lucide="copy" class="btn-icon"></i>Copy command</button></li>
+      <li>Click <b>Open SSH</b> on a device. Your browser asks first; allow it.</li>
+    </ol>
+    <div class="lab-hint">Windows only. No admin rights needed, and no passwords are stored. To remove it, run the same command with -Uninstall at the end.</div>
+    <div class="modal-actions"><button type="button" class="btn btn-primary" onclick="closeLabSetup()">Close</button></div>
+  </div>
+</div>
+
 <div class="modal-overlay" id="sk-modal">
   <div class="modal" style="max-width:520px">
     <div class="modal-title" id="sk-modal-title">Add Skill</div>
@@ -2048,6 +2096,23 @@
     <span class="rl-count" id="rl-count"></span>
   </div>
   <div id="rl-content"></div>
+</div>
+
+<!-- ══ LAB MAP (v217) ══ -->
+<div class="screen" id="screen-labmap">
+  <div class="lab-bar">
+    <div class="lab-note"><i data-lucide="info" class="lab-note-icon"></i>Actions only work from a PC on the GulfIT network/VPN</div>
+    <div class="lab-bar-btns">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="openLabSetup()"><i data-lucide="terminal" class="btn-icon"></i>Set up SSH</button>
+      <button type="button" class="btn btn-primary btn-sm" id="lab-add-btn" onclick="openLabForm()" style="display:none"><i data-lucide="plus" class="btn-icon"></i>Add device</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="lab-edit-toggle" onclick="toggleLabEdit()" aria-pressed="false" style="display:none"><i data-lucide="move" class="btn-icon"></i><span id="lab-edit-text">Edit mode</span></button>
+    </div>
+  </div>
+  <div class="lab-hint" id="lab-edit-hint" style="display:none">Drag a device to move it. Click it to edit or delete. Never put passwords in any field.</div>
+  <div class="lab-layout">
+    <div class="card lab-canvas" id="lab-canvas"></div>
+    <aside class="card lab-panel" id="lab-panel" aria-label="Device details" aria-live="polite"></aside>
+  </div>
 </div>
 
 <!-- ══ TEAM LEARNING (v201) ══ -->
@@ -3358,6 +3423,7 @@
 <script src="js/features/global-search.js"></script>
 <script src="js/features/learning.js"></script>
 <script src="js/features/releases.js"></script>
+<script src="js/features/lab-map.js"></script>
 <script src="js/core/init.js"></script>
 </body>
 </html>

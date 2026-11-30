@@ -25,6 +25,7 @@ var TOP_BAR_LABELS = {
   psdeals:      'Professional Services',
   rollout:      'Rollout Tracker',
   inventory:    'Inventory',
+  labmap:       'Lab Map',
   certificates: 'Certificates',
   skills:       'Team Skills',
   learning:     'Team Learning',
@@ -208,6 +209,7 @@ function showScreen(name) {
   if (name==='tasks')   { if (typeof loadTasks === 'function')   loadTasks(); }
   if (name==='learning') { if (typeof showLearningTab === 'function') showLearningTab('mine'); }
   if (name==='releases') { if (typeof loadReleases === 'function') loadReleases(); }
+  if (name==='labmap')   { if (typeof loadLabMap === 'function')   loadLabMap(); }
 }
 
 // Parent-click handler for the projects accordions (Sessions / Reports).

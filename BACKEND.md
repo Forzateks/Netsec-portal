@@ -345,9 +345,28 @@ Maps Supabase Auth users (auth.users) to employee identity used everywhere else 
 | user_id | uuid UNIQUE | FK to auth.users(id) — populated by trigger when user accepts invite |
 | employee_name | text NOT NULL | Display name used in `ot_sessions.employee` etc. |
 | is_manager | boolean | Default FALSE; manager has approvals access |
+| is_lab_admin | boolean NOT NULL | v217. Default FALSE; may edit the Lab Map. Managers can too (`is_lab_admin_user()`) |
 | created_at | timestamptz | DEFAULT NOW() |
 
 > Pre-seed before inviting users so the auto-link trigger populates `user_id` on first sign-in.
+
+> **v217: read-only from the app.** Only team members (rows in this table) can read it, and nobody can
+> write it through the API. Add or change people in the Supabase dashboard. Before v217 any signed-in
+> account could edit it, including its own `is_manager`. Do not re-run the older RLS scripts in
+> `docs/security/`; they would restore the open policy.
+
+---
+
+### 7a-2. `lab_devices` (v217, Lab Map)
+Devices on the Lab Map diagram. Full SQL in `docs/schema.sql`.
+
+- **Read:** team members. **Add / edit / delete:** lab admins and managers. `anon` has no grants.
+- `ip` must be a private IPv4 address (blank is allowed for a plain box). `ssh_options` is limited to the
+  four legacy options; the same list is in `js/features/lab-map.js` and `tools/netsecssh-setup.ps1` -
+  change all three together.
+- `connects_to` holds the ids a line is drawn to; deleting a device removes them by trigger.
+- **Never store passwords, keys or tokens here. Never commit the rows or IPs: the repo is public.**
+- In Full Backup (`BACKUP_TABLES` and `backup_read_table()`).
 
 ---
 

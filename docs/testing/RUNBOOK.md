@@ -161,6 +161,14 @@ For KSA accounts (Salman, Afsal), confirm boundaries shift to 8:00 AM and 7:00 P
 
 ---
 
+## J2. Lab Map (v217)
+
+- [ ] Logged out: no device data anywhere; logged in: diagram loads
+- [ ] RDP file opens Remote Desktop with the right IP and contains no password
+- [ ] "Set up SSH" once, then Open SSH connects to a Linux server and to the Cisco 2960
+- [ ] Employee has no Edit mode; lab admin / manager can drag, add, edit, delete
+- [ ] No lab IP appears in any file in the repo
+
 ## K. UI / Cosmetic
 
 - [ ] Mobile viewport: header collapses, hide-mobile columns hidden in tables

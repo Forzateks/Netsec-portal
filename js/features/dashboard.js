@@ -150,6 +150,7 @@ var WHATS_NEW_ROUTES = {
   'team':              function(){ if (typeof navigateToTeamRoute === 'function') navigateToTeamRoute('meet'); else if (typeof showScreen === 'function') showScreen('team'); },
   'leave':             function(){ if (typeof showScreen === 'function') showScreen('leave'); },
   'certificates':      function(){ if (typeof showScreen === 'function') showScreen('certificates'); },
+  'lab-map':           function(){ if (typeof showScreen === 'function') showScreen('labmap'); },
   'knowledge-base':    function(){ if (typeof showScreen === 'function') showScreen('kb'); },
   'my-sessions':       function(){ if (typeof navigateSub === 'function') navigateSub('projects','ussess'); },
   'approvals':         function(){ if (typeof showScreen === 'function') showScreen('approvals'); },
@@ -1224,7 +1225,8 @@ var BACKUP_TABLES = [
   { table:'engagement_activity_log',   sheet:'Tracker Activity Log', idCol:'id' },
   { table:'public_holidays',           sheet:'Public Holidays',      idCol:'id' },
   { table:'inventory_models',          sheet:'Inventory Models',     idCol:'id' },
-  { table:'learning_entries',          sheet:'Team Learning',        idCol:'id' }
+  { table:'learning_entries',          sheet:'Team Learning',        idCol:'id' },
+  { table:'lab_devices',               sheet:'Lab Map',              idCol:'id' }
 ];
 
 // Escape a JS value into a SQL literal safe for an INSERT VALUES clause.
