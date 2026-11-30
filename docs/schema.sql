@@ -1439,6 +1439,9 @@ CREATE TRIGGER lab_devices_unlink AFTER DELETE ON public.lab_devices
   FOR EACH ROW EXECUTE FUNCTION public.lab_devices_unlink();
 -- backup_read_table() allow-list: 'lab_devices' added.
 
+-- == v218: Lab Map icon per device (migration v218_lab_device_icon). NULL = chosen from name/role.
+ALTER TABLE public.lab_devices ADD COLUMN icon text CHECK (icon IN ('pc','router','switch','firewall','lb','cloud','globe','web','server','windows','monitoring','controller','hypervisor','storage','device'));
+
 COMMIT;
 
 -- End of schema. Apply the data dump next (netsec-backup-<DATE>.sql).

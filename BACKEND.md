@@ -365,6 +365,8 @@ Devices on the Lab Map diagram. Full SQL in `docs/schema.sql`.
   four legacy options; the same list is in `js/features/lab-map.js` and `tools/netsecssh-setup.ps1` -
   change all three together.
 - `connects_to` holds the ids a line is drawn to; deleting a device removes them by trigger.
+- `icon` (v218): which symbol to draw; NULL = chosen from the name and role. The allowed list is a CHECK
+  and must match `LAB_ICONS` in `js/features/lab-map.js`.
 - **Never store passwords, keys or tokens here. Never commit the rows or IPs: the repo is public.**
 - In Full Backup (`BACKUP_TABLES` and `backup_read_table()`).
 
