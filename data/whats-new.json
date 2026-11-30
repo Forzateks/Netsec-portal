@@ -422,6 +422,15 @@
       "link_text": "Open My Sessions"
     },
     {
+      "id": "v216-long-names-wrap",
+      "version": "v216",
+      "released_at": "2026-11-30T05:48:27Z",
+      "category": "fixed",
+      "title": "Long project names now wrap neatly",
+      "body": "Very long names written with underscores no longer spill out of their box or stretch a table across the screen. They now break onto the next line, on Professional Services and everywhere else they are shown, on desktop and phone.",
+      "link": null
+    },
+    {
       "id": "v215-no-ot-on-annual-leave",
       "version": "v215",
       "released_at": "2026-11-27T10:31:26Z",

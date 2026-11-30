@@ -2379,6 +2379,7 @@ td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
 .ps-table td.ps-r .num{white-space:nowrap}
 .ps-client-name{font-weight:600;color:var(--navy);font-size:13.5px;line-height:1.3}
 .ps-sub{font-size:11.5px;color:var(--muted);line-height:1.35;margin-top:2px}
+.ps-client-name,.ps-sub{overflow-wrap:anywhere}
 .ps-sub-eng .ps-eng-link{font-weight:500}
 .ps-main{font-size:13px;color:var(--navy);line-height:1.3}
 .ps-c-client{min-width:190px;max-width:260px;position:sticky;left:0;z-index:1;background:var(--nx-surface);border-right:1px solid var(--border)}

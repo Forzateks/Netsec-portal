@@ -794,3 +794,48 @@ function setModalArchivedBanner(modalEl, itemLabel) {
   else modalEl.insertBefore(banner, modalEl.firstChild);
 }
 
+// == LONG UNDERSCORE NAMES (v216) =================================
+// A name typed as ONE_VERY_LONG_UNDERSCORE_WORD gives the browser nowhere to
+// break the line, so it spills out of its card or stretches a table column.
+// Wherever such text appears on screen, add a <wbr> (an invisible "you may
+// break here") after each underscore. The characters do not change, so search,
+// copy and paste, and exports behave exactly as before. One central watcher
+// instead of editing every list that shows an engagement or project name.
+var LONG_NAME_RE = /[^\s]{23,}/;
+function wrapLongNames(root) {
+  if (!root || !root.ownerDocument) return;
+  var walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  var found = [], n;
+  while ((n = walker.nextNode())) {
+    // "an underscore followed by more text" - already-split pieces end in "_"
+    // and are skipped, so a node is never processed twice.
+    if (/_[^\s_]/.test(n.nodeValue) && LONG_NAME_RE.test(n.nodeValue)) found.push(n);
+  }
+  found.forEach(function(t){
+    var p = t.parentNode;
+    if (!p || /^(SCRIPT|STYLE|TEXTAREA|OPTION|TITLE)$/.test(p.nodeName) || (p.closest && p.closest('svg, [contenteditable]'))) return;
+    // A line meant to stay on one line (cut off with "...") must stay that way:
+    // Chrome honours <wbr> even under white-space:nowrap.
+    var ws = getComputedStyle(p);
+    if (ws.textOverflow === 'ellipsis' || (ws.whiteSpace === 'nowrap' && ws.overflow === 'hidden')) return;
+    var frag = document.createDocumentFragment();
+    var parts = t.nodeValue.split(/(?<=_)(?=[^_\s])/);
+    parts.forEach(function(part, i){
+      if (i) frag.appendChild(document.createElement('wbr'));
+      frag.appendChild(document.createTextNode(part));
+    });
+    p.replaceChild(frag, t);
+  });
+}
+if (typeof MutationObserver !== 'undefined' && document.body) {
+  new MutationObserver(function(muts){
+    muts.forEach(function(m){
+      m.addedNodes.forEach(function(nd){
+        if (nd.nodeType === 1) wrapLongNames(nd);
+        else if (nd.nodeType === 3 && nd.parentNode) wrapLongNames(nd.parentNode);
+      });
+    });
+  }).observe(document.body, { childList: true, subtree: true });
+  wrapLongNames(document.body);
+}
+
