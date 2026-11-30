@@ -61,7 +61,7 @@
   Sentry.init({
     dsn: 'https://f3f1bff6420c01036025b7cb2a083b46@o4511426676916224.ingest.de.sentry.io/4511488467337296',
     environment: host === 'netsec-portal.pages.dev' ? 'production' : 'development',
-    release: 'netsec-portal@v218',
+    release: 'netsec-portal@v219',
 
     // Performance: sample 10% of transactions. Sentry free tier = 10k/month.
     tracesSampleRate: 0.1,
@@ -1988,6 +1988,9 @@
       <div class="form-group"><label for="lab-f-role">Role</label><input type="text" id="lab-f-role" maxlength="120"></div>
       <div class="form-group"><label for="lab-f-ip">IP address</label><input type="text" id="lab-f-ip" maxlength="15" placeholder="10.0.0.10"></div>
       <div class="form-group"><label for="lab-f-group">Group</label><input type="text" id="lab-f-group" maxlength="40" list="lab-f-groups"><datalist id="lab-f-groups"></datalist></div>
+      <div class="form-group full"><label for="lab-f-lanip">Second address <span class="dim" style="font-weight:400">(shown under the IP, for example LAN 10.0.0.10/24)</span></label><input type="text" id="lab-f-lanip" maxlength="40"></div>
+      <div class="form-group"><label for="lab-f-site">Site</label><input type="text" id="lab-f-site" maxlength="40" list="lab-f-sites"><datalist id="lab-f-sites"></datalist></div>
+      <div class="form-group"><label for="lab-f-runs">Virtual machine</label><select id="lab-f-runs"></select></div>
       <div class="form-group full"><label>Actions</label><div class="lab-checks">
         <label class="lab-check"><input type="checkbox" id="lab-f-p-rdp">RDP</label>
         <label class="lab-check"><input type="checkbox" id="lab-f-p-ssh">SSH</label>
@@ -1999,7 +2002,10 @@
       <div class="form-group full"><label class="lab-check"><input type="checkbox" id="lab-f-legacy">Old device: use legacy SSH options</label></div>
       <div class="form-group full"><label for="lab-f-web">Web address</label><input type="text" id="lab-f-web" maxlength="300" placeholder="Blank = the IP address"></div>
       <div class="form-group full"><label for="lab-f-extra">Extra links <span class="dim" style="font-weight:400">(one per line: Name | https://address)</span></label><textarea id="lab-f-extra" rows="2" style="resize:vertical"></textarea></div>
-      <div class="form-group full"><label>Lines to</label><div class="lab-checks lab-checks-scroll" id="lab-f-links"></div></div>
+      <div class="form-group full"><label for="lab-f-vlans">VLANs <span class="dim" style="font-weight:400">(for example 1, 100)</span></label><input type="text" id="lab-f-vlans" maxlength="120"></div>
+      <div class="form-group full"><label for="lab-f-ptable">Port list <span class="dim" style="font-weight:400">(switches, one per line: Port | VLAN | Connected to)</span></label><textarea id="lab-f-ptable" rows="3" style="resize:vertical"></textarea></div>
+      <div class="form-group full"><label for="lab-f-vtable">VLAN list <span class="dim" style="font-weight:400">(switches, one per line: VLAN | Name | Purpose)</span></label><textarea id="lab-f-vtable" rows="2" style="resize:vertical"></textarea></div>
+      <div class="form-group full"><label>Lines to <span class="dim" style="font-weight:400">(for a second cable between the same two devices, add it from the other device)</span></label><div class="lab-checks-scroll" id="lab-f-links"></div></div>
       <div class="form-group full"><label for="lab-f-notes">Notes <span class="dim" style="font-weight:400">(never passwords)</span></label><textarea id="lab-f-notes" rows="2" maxlength="1000" style="resize:vertical"></textarea></div>
       <div class="form-group"><label for="lab-f-icon">Icon</label><select id="lab-f-icon"></select></div>
       <div class="form-group"><label for="lab-f-sort">Sort order</label><input type="number" id="lab-f-sort"></div>
@@ -2115,11 +2121,13 @@
       <div class="lab-tools" id="lab-tools" style="display:none">
         <input type="search" id="lab-search" placeholder="Find a device, IP or group" aria-label="Find a device" autocomplete="off" oninput="labSearch()" onkeydown="labSearchKey(event)">
         <span class="lab-found" id="lab-found" role="status"></span>
+        <div class="lab-vlan-chips" id="lab-vlan-chips"></div>
         <div class="lab-zoom" role="group" aria-label="Zoom">
           <button type="button" class="btn btn-ghost btn-sm" onclick="labZoomBy(-0.1)" title="Zoom out" aria-label="Zoom out">&minus;</button>
           <span class="lab-zoom-val" id="lab-zoom-val">100%</span>
           <button type="button" class="btn btn-ghost btn-sm" onclick="labZoomBy(0.1)" title="Zoom in" aria-label="Zoom in">+</button>
           <button type="button" class="btn btn-ghost btn-sm" onclick="labZoomFit()">Show all</button>
+          <button type="button" class="btn btn-ghost btn-sm" onclick="toggleLabFull()"><span id="lab-full-text">Full screen</span></button>
         </div>
       </div>
       <div class="lab-topscroll" id="lab-topscroll" style="display:none" aria-hidden="true"><div></div></div>
@@ -2127,6 +2135,7 @@
     </div>
     <aside class="card lab-panel" id="lab-panel" aria-label="Device details" aria-live="polite"></aside>
   </div>
+  <div class="lab-tables" id="lab-tables"></div>
 </div>
 
 <!-- ══ TEAM LEARNING (v201) ══ -->

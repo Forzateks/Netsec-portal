@@ -1442,6 +1442,54 @@ CREATE TRIGGER lab_devices_unlink AFTER DELETE ON public.lab_devices
 -- == v218: Lab Map icon per device (migration v218_lab_device_icon). NULL = chosen from name/role.
 ALTER TABLE public.lab_devices ADD COLUMN icon text CHECK (icon IN ('pc','router','switch','firewall','lb','cloud','globe','web','server','windows','monitoring','controller','hypervisor','storage','device'));
 
+-- == v219: Lab Map sites, VLANs, ports, interfaces (migrations v219_lab_sites_vlans_ports, v219_lab_interfaces)
+CREATE OR REPLACE FUNCTION public.lab_rows_ok(j jsonb, keys text[]) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = public AS $$
+  SELECT CASE WHEN jsonb_typeof(j) <> 'array' OR jsonb_array_length(j) > 100 THEN false ELSE NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(j) e
+    WHERE jsonb_typeof(e) <> 'object' OR coalesce(btrim(e->>(keys[1])),'') = ''
+       OR EXISTS (SELECT 1 FROM jsonb_each(e) kv WHERE kv.key <> ALL(keys)
+                  OR jsonb_typeof(kv.value) <> 'string' OR length(kv.value #>> '{}') > 200)) END;
+$$;
+CREATE OR REPLACE FUNCTION public.lab_vlans_ok(j jsonb) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = public AS $$
+  SELECT CASE WHEN jsonb_typeof(j) <> 'array' OR jsonb_array_length(j) > 50 THEN false ELSE NOT EXISTS (
+    SELECT 1 FROM jsonb_array_elements(j) e
+    WHERE CASE WHEN jsonb_typeof(e) <> 'number' THEN true
+               ELSE (e #>> '{}')::numeric NOT BETWEEN 1 AND 4094 OR (e #>> '{}')::numeric % 1 <> 0 END) END;
+$$;
+CREATE OR REPLACE FUNCTION public.lab_link_info_ok(j jsonb) RETURNS boolean
+LANGUAGE sql IMMUTABLE SET search_path = public AS $$
+  SELECT CASE WHEN jsonb_typeof(j) <> 'object' THEN false ELSE NOT EXISTS (
+    SELECT 1 FROM jsonb_each(j) l
+    WHERE l.key !~ '^[0-9]{1,18}$' OR jsonb_typeof(l.value) <> 'object'
+       OR length(coalesce(l.value->>'from','')) > 20 OR length(coalesce(l.value->>'to','')) > 20
+       OR length(coalesce(l.value->>'from_ip','')) > 24 OR length(coalesce(l.value->>'to_ip','')) > 24
+       OR coalesce(jsonb_typeof(l.value->'virtual'),'boolean') <> 'boolean'
+       OR coalesce(jsonb_typeof(l.value->'mgmt'),'boolean') <> 'boolean'
+       OR (l.value ? 'vlan' AND NOT public.lab_vlans_ok(jsonb_build_array(l.value->'vlan')))) END;
+$$;
+ALTER TABLE public.lab_devices
+  ADD COLUMN site       text CHECK (length(btrim(site)) BETWEEN 1 AND 40),
+  ADD COLUMN vlans      jsonb NOT NULL DEFAULT '[]' CHECK (public.lab_vlans_ok(vlans)),
+  ADD COLUMN runs_on    bigint CHECK (runs_on <> id),   -- no FK: restore order
+  ADD COLUMN link_info  jsonb NOT NULL DEFAULT '{}' CHECK (public.lab_link_info_ok(link_info)),
+  ADD COLUMN vlan_table jsonb NOT NULL DEFAULT '[]' CHECK (public.lab_rows_ok(vlan_table, ARRAY['id','name','purpose'])),
+  ADD COLUMN port_table jsonb NOT NULL DEFAULT '[]' CHECK (public.lab_rows_ok(port_table, ARRAY['port','vlan','to'])),
+  ADD COLUMN lan_ip     text CHECK (length(lan_ip) <= 40);
+CREATE OR REPLACE FUNCTION public.lab_devices_unlink() RETURNS trigger
+LANGUAGE plpgsql SET search_path = public AS $$
+BEGIN
+  UPDATE public.lab_devices
+     SET connects_to = array_remove(connects_to, OLD.id),
+         link_info   = link_info - OLD.id::text,
+         runs_on     = CASE WHEN runs_on = OLD.id THEN NULL ELSE runs_on END
+   WHERE OLD.id = ANY(connects_to) OR link_info ? OLD.id::text OR runs_on = OLD.id;
+  RETURN NULL;
+END $$;
+ALTER TABLE public.lab_devices DROP CONSTRAINT lab_devices_icon_check;
+ALTER TABLE public.lab_devices ADD CONSTRAINT lab_devices_icon_check CHECK (icon IN ('pc','router','sdwan','switch','firewall','lb','cloud','globe','web','server','windows','monitoring','controller','hypervisor','storage','device'));
+
 COMMIT;
 
 -- End of schema. Apply the data dump next (netsec-backup-<DATE>.sql).

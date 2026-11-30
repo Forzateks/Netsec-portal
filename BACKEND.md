@@ -367,6 +367,10 @@ Devices on the Lab Map diagram. Full SQL in `docs/schema.sql`.
 - `connects_to` holds the ids a line is drawn to; deleting a device removes them by trigger.
 - `icon` (v218): which symbol to draw; NULL = chosen from the name and role. The allowed list is a CHECK
   and must match `LAB_ICONS` in `js/features/lab-map.js`.
+- v219: `site` (HO / Branch frame), `vlans`, `runs_on` (host of a VM), `lan_ip` (second address), `vlan_table`
+  and `port_table` (a switch's lists). `link_info` describes each line, keyed by the id in `connects_to`:
+  `{"<id>": {"from","from_ip","to","to_ip","vlan","virtual","mgmt"}}`. For a second cable between the same
+  two devices, add it from the other device.
 - **Never store passwords, keys or tokens here. Never commit the rows or IPs: the repo is public.**
 - In Full Backup (`BACKUP_TABLES` and `backup_read_table()`).
 

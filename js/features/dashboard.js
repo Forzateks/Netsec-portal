@@ -1202,7 +1202,7 @@ var BACKUP_TABLES = [
   { table:'annual_leave',            sheet:'Annual Leave',             idCol:'id' },
   { table:'leave_requests',          sheet:'Leave Requests',           idCol:'id' },
   { table:'comp_off_register',       sheet:'Comp Off Register',        idCol:'id' },
-  { table:'comp_off_requests',       sheet:'Comp Off Requests',        idCol:'id' },
+  { table:'comp_off_requests',       sheet:'Comp Off Requests',        idCol:'id', arrayCols:['dates'] },
   { table:'inventory',               sheet:'Inventory',                idCol:'id' },
   { table:'inventory_activity_log',  sheet:'Inventory Activity Log',   idCol:'id' },
   { table:'certificates',            sheet:'Certificates',             idCol:'id' },
@@ -1226,7 +1226,7 @@ var BACKUP_TABLES = [
   { table:'public_holidays',           sheet:'Public Holidays',      idCol:'id' },
   { table:'inventory_models',          sheet:'Inventory Models',     idCol:'id' },
   { table:'learning_entries',          sheet:'Team Learning',        idCol:'id' },
-  { table:'lab_devices',               sheet:'Lab Map',              idCol:'id' }
+  { table:'lab_devices',               sheet:'Lab Map',              idCol:'id', arrayCols:['protocols','connects_to'] }
 ];
 
 // Escape a JS value into a SQL literal safe for an INSERT VALUES clause.
@@ -1250,6 +1250,16 @@ function _sqlEscape(v) {
     return "'" + JSON.stringify(v).replace(/'/g, "''") + "'";
   }
   return "'" + String(v).replace(/'/g, "''") + "'";
+}
+
+// v219: real Postgres array columns (text[], bigint[], date[]) need {"a","b"},
+// not JSON - Postgres rejects ["a"] and that would roll back the whole restore.
+// List them in arrayCols on the BACKUP_TABLES entry.
+function _sqlArray(v) {
+  if (!Array.isArray(v)) return _sqlEscape(v);
+  return _sqlEscape('{' + v.map(function(x) {
+    return x === null ? 'NULL' : '"' + String(x).replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+  }).join(',') + '}');
 }
 
 // Build a SQL data-only dump for the entire BACKUP_TABLES set. Wrapped in
@@ -1301,7 +1311,9 @@ function _generateSqlDump(dataByTable) {
       var chunk = rows.slice(i, i + CHUNK);
       lines.push('INSERT INTO "' + table + '" (' + quotedCols + ')' + overriding + ' VALUES');
       var valueLines = chunk.map(function(row){
-        return '  (' + cols.map(function(c){ return _sqlEscape(row[c]); }).join(', ') + ')';
+        return '  (' + cols.map(function(c){
+          return entry.arrayCols && entry.arrayCols.indexOf(c) !== -1 ? _sqlArray(row[c]) : _sqlEscape(row[c]);
+        }).join(', ') + ')';
       });
       lines.push(valueLines.join(',\n') + ';');
     }
