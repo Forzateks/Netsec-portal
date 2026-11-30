@@ -23,7 +23,7 @@ var _labQuery    = '';
 var _labWired    = false;
 var _labVlan     = null;      // VLAN picked in the filter, or null
 
-var LAB_NODE_W = 248, LAB_NODE_H = 88, LAB_PAD = 16, LAB_LABEL_H = 28, LAB_SITE_PAD = 36, LAB_SITE_HEAD = 46;
+var LAB_NODE_W = 260, LAB_NODE_H = 96, LAB_PAD = 16, LAB_LABEL_H = 28, LAB_SITE_PAD = 44, LAB_SITE_HEAD = 60;
 var LAB_ZOOM_MIN = 0.35, LAB_ZOOM_MAX = 1.6, LAB_ZOOM_READABLE = 0.62;
 
 // Standard network symbols, drawn on a 24x24 grid. Own drawings: vendor logos
@@ -249,12 +249,6 @@ function _labAllVlans() {
   });
   return Object.keys(seen).map(Number).sort(function(x, y){ return x - y; });
 }
-// VLAN 1 stays neutral; the others take one of three colours in order.
-function _labVlanCls(v) {
-  if (!v || v === 1) return 'lab-v0';
-  var others = _labAllVlans().filter(function(x){ return x !== 1; });
-  return 'lab-v' + (1 + (others.indexOf(v) % 3));
-}
 function _labLinksFrom(a) {
   var out = [];
   (a.connects_to || []).forEach(function(id) {
@@ -328,9 +322,14 @@ function _labRoutes() {
     var ax = k.charAt(0) === 'h' ? 'y' : 'x';
     // The longest jump turns first, nearest its own box, so lines do not cross.
     lanes[k].sort(function(m, n){ return Math.abs(n.P[ax] - n.Q[ax]) - Math.abs(m.P[ax] - m.Q[ax]); });
-    var clear = 24;
-    if (ax === 'y') lanes[k].forEach(function(l){ if (l.p.label) clear = Math.max(clear, l.p.w + 18); });
-    lanes[k].forEach(function(l, i){ l.lane = clear + i * 16; });
+    // Only lines whose turns sit side by side need separate lanes.
+    var done = [];
+    lanes[k].forEach(function(l) {
+      var lo = Math.min(l.P[ax], l.Q[ax]) - 4, hi = Math.max(l.P[ax], l.Q[ax]) + 4, at = ax === 'y' && l.p.label ? l.p.w + 18 : 24;
+      done.forEach(function(o){ if (lo < o.hi && hi > o.lo) at = Math.max(at, o.at + 16); });
+      done.push({ lo: lo, hi: hi, at: at });
+      l.lane = at;
+    });
   });
   links.forEach(function(l) {
     if (!l.p) {
@@ -347,7 +346,7 @@ function _labRoutes() {
     }
     var s1 = h ? (Q.x > P.x ? 1 : -1) : (Q.y > P.y ? 1 : -1), s2 = h ? (Q.y > P.y ? 1 : -1) : (Q.x > P.x ? 1 : -1);
     var span = h ? Math.abs(Q.x - P.x) : Math.abs(Q.y - P.y), cross = h ? Math.abs(Q.y - P.y) : Math.abs(Q.x - P.x);
-    var ln = Math.max(10, Math.min(l.lane, span - 12)), r = Math.min(10, ln, span - ln, cross / 2);
+    var ln = Math.max(10, Math.min(l.lane, span - 12)), r = Math.min(20, ln, span - ln, cross / 2);
     if (h) {
       var mx = P.x + s1 * ln;
       l.path = 'M' + P.x + ' ' + P.y + 'H' + (mx - s1 * r) + 'Q' + mx + ' ' + P.y + ' ' + mx + ' ' + (P.y + s2 * r) + 'V' + (Q.y - s2 * r) + 'Q' + mx + ' ' + Q.y + ' ' + (mx + s1 * r) + ' ' + Q.y + 'H' + Q.x;
@@ -564,14 +563,14 @@ function _labVlanChips() {
   if (_labVlan != null && all.indexOf(_labVlan) === -1) _labVlan = null;
   all.forEach(function(v) {
     var name = _labVlanName(v);
-    var b = _labEl('button', 'lab-vchip ' + _labVlanCls(v) + (v === _labVlan ? ' on' : ''), 'VLAN ' + v + (name ? ' ' + name : ''));
+    var b = _labEl('button', 'lab-vchip' + (v === _labVlan ? ' on' : ''), 'VLAN ' + v);
     b.type = 'button';
     b.setAttribute('aria-pressed', v === _labVlan ? 'true' : 'false');
-    b.title = v === _labVlan ? 'Show everything' : 'Show only VLAN ' + v;
+    b.title = v === _labVlan ? 'Show everything' : 'Show only VLAN ' + v + (name ? ' (' + name + ')' : '');
     b.addEventListener('click', function(){ _labVlan = _labVlan === v ? null : v; _labVlanChips(); _labApplySearch(); });
     box.appendChild(b);
   });
-  [['lab-key-cable', 'Cable'], ['lab-key-virtual', 'Virtual or traffic path'], ['lab-key-mgmt', 'Management']].forEach(function(k) {
+  [['lab-key-cable', 'Cable'], ['lab-key-virtual', 'Virtual'], ['lab-key-mgmt', 'Management']].forEach(function(k) {
     var sp = _labEl('span', 'lab-key');
     sp.appendChild(_labEl('span', 'lab-key-line ' + k[0]));
     sp.appendChild(document.createTextNode(k[1]));
@@ -586,7 +585,7 @@ function _labTable(heads, rows) {
     var row = _labEl('tr');
     r.forEach(function(c) {
       var td = _labEl('td');
-      if (c && c.vlan) td.appendChild(_labEl('span', 'lab-vtag ' + _labVlanCls(c.vlan), 'VLAN ' + c.vlan)); else td.textContent = c || '-';
+      if (c && c.vlan) td.appendChild(_labEl('span', 'lab-vtag', 'VLAN ' + c.vlan)); else td.textContent = c || '-';
       row.appendChild(td);
     });
     tb.appendChild(row);
@@ -605,8 +604,8 @@ function renderLabTables() {
     if (!vl.length && !po.length) return;
     var card = _labEl('div', 'card lab-tcard');
     var head = _labEl('div', 'lab-tcard-head');
-    head.appendChild(_labEl('span', 'lab-tcard-title', d.name + ': VLANs and ports'));
-    head.appendChild(_labEl('span', 'lab-hint', 'Kept by hand in Edit mode, not read live from the switch.'));
+    head.appendChild(_labEl('span', 'lab-tcard-title', d.name));
+    head.appendChild(_labEl('span', 'lab-hint', 'Kept by hand, not read live from the switch'));
     card.appendChild(head);
     var cols = _labEl('div', 'lab-tcols');
     if (po.length) cols.appendChild(_labTable(['Port', 'VLAN', 'Connected to'], po.map(function(r){ return [String(r.port || ''), _labVlanCell(r.vlan), String(r.to || '')]; })));
@@ -621,7 +620,7 @@ function _labDrawBackdrop() {
   var gGroups = document.getElementById('lab-g-groups'), gLinks = document.getElementById('lab-g-links');
   if (!gGroups || !gLinks) return;
   gGroups.textContent = ''; gLinks.textContent = '';
-  var groups = {}, sites = {}, siteNames = [];
+  var groups = {}, sites = {};
   function grow(map, key, name, d, site) {
     var g = map['k:' + key] || (map['k:' + key] = { name: name, site: site, x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity });
     g.x1 = Math.min(g.x1, d.x); g.y1 = Math.min(g.y1, d.y);
@@ -631,7 +630,6 @@ function _labDrawBackdrop() {
   LAB_DEVICES.forEach(function(d) {
     var k = d.device_group || 'Other';
     grow(groups, (d.site || '') + '|' + k, k, d, d.site || '');
-    if (d.site && siteNames.indexOf(d.site) === -1) siteNames.push(d.site);
   });
   // A site frame goes round its group boxes, so it always has room for them.
   Object.keys(groups).forEach(function(k) {
@@ -643,27 +641,23 @@ function _labDrawBackdrop() {
     s.x1 = Math.min(s.x1, g.x1 - pad); s.y1 = Math.min(s.y1, top); s.x2 = Math.max(s.x2, g.x2 + pad); s.y2 = Math.max(s.y2, g.y2 + pad);
   });
   Object.keys(sites).forEach(function(k) {
-    var s = sites[k], n = siteNames.indexOf(s.name) % 3, p = 18;
-    var f = _labSvg('g', { class: 'lab-site lab-site-' + n });
-    f.appendChild(_labSvg('rect', { class: 'lab-site-box', x: s.x1 - p, y: s.y1 - LAB_SITE_HEAD, rx: 18, width: s.x2 - s.x1 + p * 2, height: s.y2 - s.y1 + LAB_SITE_HEAD + p }));
-    var w = Math.max(90, s.name.length * 9.2 + 32);
-    f.appendChild(_labSvg('rect', { class: 'lab-site-tab', x: s.x1 - p + 14, y: s.y1 - LAB_SITE_HEAD - 15, rx: 15, width: w, height: 30 }));
-    f.appendChild(_labSvg('text', { class: 'lab-site-label', x: s.x1 - p + 14 + w / 2, y: s.y1 - LAB_SITE_HEAD + 5, 'text-anchor': 'middle' }, s.name));
+    var s = sites[k], p = 28;
+    var f = _labSvg('g', { class: 'lab-site' });
+    f.appendChild(_labSvg('rect', { class: 'lab-site-box', x: s.x1 - p, y: s.y1 - LAB_SITE_HEAD, rx: 32, width: s.x2 - s.x1 + p * 2, height: s.y2 - s.y1 + LAB_SITE_HEAD + p }));
+    f.appendChild(_labSvg('text', { class: 'lab-site-label', x: s.x1 + LAB_PAD, y: s.y1 - LAB_SITE_HEAD + 46 }, s.name));
     gGroups.appendChild(f);
   });
   Object.keys(groups).forEach(function(k) {
-    var g = groups[k];
-    if (g.site && g.name === g.site) return;   // the site frame is enough
-    gGroups.appendChild(_labSvg('rect', { class: 'lab-group', x: g.x1 - LAB_PAD, y: g.y1 - LAB_PAD - LAB_LABEL_H, rx: 14,
-      width: g.x2 - g.x1 + LAB_PAD * 2, height: g.y2 - g.y1 + LAB_PAD * 2 + LAB_LABEL_H }));
-    gGroups.appendChild(_labSvg('text', { class: 'lab-group-label', x: g.x1, y: g.y1 - 18 }, g.name));
+    var g = groups[k], same = LAB_DEVICES.some(function(d){ return d.device_group === g.name && d.name.toLowerCase() === g.name.toLowerCase(); });
+    if (same || (g.site && g.name === g.site)) return;   // the card already says it
+    gGroups.appendChild(_labSvg('text', { class: 'lab-group-label', x: g.x1 + 2, y: g.y1 - 13 }, g.name));
   });
   _labRoutes().forEach(function(l) {
     var on = _labSelected != null && (l.a.id === _labSelected || l.b.id === _labSelected), i = l.info;
-    var g = _labSvg('g', { class: 'lab-linkset ' + _labVlanCls(i.vlan) + (on ? ' on' : '') + (i.virtual ? ' virtual' : '') + (i.mgmt ? ' mgmt' : ''), 'data-a': l.a.id, 'data-b': l.b.id, 'data-vlan': i.vlan || '' });
+    var g = _labSvg('g', { class: 'lab-linkset' + (on ? ' on' : '') + (i.virtual ? ' virtual' : '') + (i.mgmt ? ' mgmt' : ''), 'data-a': l.a.id, 'data-b': l.b.id, 'data-vlan': i.vlan || '' });
     g.appendChild(_labSvg('path', { class: 'lab-link', d: l.path }));
-    g.appendChild(_labSvg('circle', { class: 'lab-end', cx: l.P.x, cy: l.P.y, r: 4 }));
-    g.appendChild(_labSvg('circle', { class: 'lab-end', cx: l.Q.x, cy: l.Q.y, r: 4 }));
+    g.appendChild(_labSvg('circle', { class: 'lab-end', cx: l.P.x, cy: l.P.y, r: 3 }));
+    g.appendChild(_labSvg('circle', { class: 'lab-end', cx: l.Q.x, cy: l.Q.y, r: 3 }));
     [[l.P, l.p, i.from, i.fromIp], [l.Q, l.q, i.to, i.toIp]].forEach(function(e) {
       if (!e[1] || !(e[2] || e[3])) return;
       var side = e[1].side, at = e[0], h = side === 'L' || side === 'R';
@@ -686,39 +680,26 @@ function _labDrawBackdrop() {
 function _labNode(d) {
   var ip = _labIp(d), protos = d.protocols || [];
   var label = d.name + (ip ? ', ' + ip : '') + (protos.length ? ', ' + protos.join(', ').toUpperCase() : '');
-  var g = _labSvg('g', { class: 'lab-node' + (ip ? '' : ' lab-node-plain') + (d.id === _labSelected ? ' selected' : ''),
+  var g = _labSvg('g', { class: 'lab-node' + (ip ? '' : ' lab-node-plain') + (d.site ? '' : ' lab-node-out') + (d.id === _labSelected ? ' selected' : ''),
     transform: 'translate(' + d.x + ',' + d.y + ')', tabindex: '0', role: 'button', 'aria-label': label, 'data-id': d.id });
-  g.appendChild(_labSvg('title', {}, d.name + (d.role ? ' - ' + d.role : '')));
-  g.appendChild(_labSvg('rect', { class: 'lab-node-box', width: LAB_NODE_W, height: LAB_NODE_H, rx: 10 }));
-  g.appendChild(_labSvg('rect', { class: 'lab-icon-tile', x: 12, y: 14, width: 40, height: 40, rx: 8 }));
-  g.appendChild(_labGlyph(d, { class: 'lab-glyph', transform: 'translate(20,22)' }));
-  g.appendChild(_labSvg('text', { class: 'lab-node-name', x: 62, y: d.lan_ip ? 25 : 29 }, _labClip(d.name, 25)));
-  g.appendChild(_labSvg('text', { class: 'lab-node-ip', x: 62, y: d.lan_ip ? 42 : 47 }, ip || _labClip(d.role, 26)));
-  if (d.lan_ip) g.appendChild(_labSvg('text', { class: 'lab-node-ip lab-node-lan', x: 62, y: 55 }, _labClip(d.lan_ip, 28)));
-  var x = 62, py = d.lan_ip ? 62 : 58;
-  protos.forEach(function(p) {
-    var t = p.toUpperCase(), w = t.length * 7 + 12;
-    g.appendChild(_labSvg('rect', { class: 'lab-pill', x: x, y: py, width: w, height: 18, rx: 9 }));
-    g.appendChild(_labSvg('text', { class: 'lab-pill-text', x: x + w / 2, y: py + 12.5, 'text-anchor': 'middle' }, t));
-    x += w + 5;
-  });
-  _labVlansOf(d).forEach(function(v) {
-    var t = 'VLAN ' + v, w = t.length * 6.6 + 12;
-    if (x + w > LAB_NODE_W - 4) return;
-    g.appendChild(_labSvg('rect', { class: 'lab-pill lab-pill-v ' + _labVlanCls(v), x: x, y: py, width: w, height: 18, rx: 9 }));
-    g.appendChild(_labSvg('text', { class: 'lab-pill-text lab-pill-vt ' + _labVlanCls(v), x: x + w / 2, y: py + 12.5, 'text-anchor': 'middle' }, t));
-    x += w + 5;
-  });
+  var hv = d.runs_on != null ? _labFind(Number(d.runs_on)) : null;
+  g.appendChild(_labSvg('title', {}, d.name + (d.role ? ' - ' + d.role : '') + (hv ? ' - virtual machine on ' + hv.name : '')));
+  g.appendChild(_labSvg('rect', { class: 'lab-node-box', width: LAB_NODE_W, height: LAB_NODE_H, rx: 18 }));
+  g.appendChild(_labSvg('rect', { class: 'lab-icon-tile', x: 16, y: 26, width: 44, height: 44, rx: 12 }));
+  g.appendChild(_labGlyph(d, { class: 'lab-glyph', transform: 'translate(26,36)' }));
   var host = d.runs_on != null ? _labFind(Number(d.runs_on)) : null;
-  if (host) {
-    var vm = _labSvg('g', {});
-    vm.appendChild(_labSvg('title', {}, 'Virtual machine on ' + host.name));
-    vm.appendChild(_labSvg('rect', { class: 'lab-vm', x: 28, y: 59, width: 26, height: 17, rx: 4 }));
-    vm.appendChild(_labSvg('text', { class: 'lab-vm-text', x: 41, y: 71, 'text-anchor': 'middle' }, 'VM'));
-    g.appendChild(vm);
-  }
+  var tags = protos.map(function(p){ return p.toUpperCase(); }).concat(_labVlansOf(d).map(function(v){ return 'VLAN ' + v; }));
+  if (host) tags.push('VM');
+  var lines = [];
+  if (ip) lines.push(['lab-node-ip', ip]); else if (d.role) lines.push(['lab-node-ip', _labClip(d.role, 26)]);
+  if (d.lan_ip) lines.push(['lab-node-ip', _labClip(d.lan_ip, 27)]);
+  if (tags.length) lines.push(['lab-node-tags', _labClip(tags.join('  \u00b7  '), 36)]);
+  // Centre the block of text, however many lines the device has.
+  var step = 18, y0 = LAB_NODE_H / 2 - (lines.length * step) / 2 + 5;
+  g.appendChild(_labSvg('text', { class: 'lab-node-name', x: 72, y: y0 }, _labClip(d.name, 25)));
+  lines.forEach(function(l, n){ g.appendChild(_labSvg('text', { class: l[0], x: 72, y: y0 + step * (n + 1) }, l[1])); });
   if (ip) {
-    var dot = _labSvg('circle', { class: 'lab-dot', cx: host ? 18 : 32, cy: 67.5, r: 4.5 });
+    var dot = _labSvg('circle', { class: 'lab-dot', cx: 58, cy: 68, r: 5 });
     dot.appendChild(_labSvg('title', {}, 'Status unknown (not monitored)'));
     g.appendChild(dot);
   }
@@ -763,8 +744,8 @@ function _labStartDrag(e, g, d) {
     if (!moved && Math.abs(dx) + Math.abs(dy) < 4) return;
     moved = true;
     // Snap to 4px so boxes line up; keep room for the group label above.
-    d.x = Math.min(3600, Math.max(40, Math.round((start.x + dx) / 4) * 4));
-    d.y = Math.min(3600, Math.max(80, Math.round((start.y + dy) / 4) * 4));
+    d.x = Math.min(3600, Math.max(48, Math.round((start.x + dx) / 4) * 4));
+    d.y = Math.min(3600, Math.max(112, Math.round((start.y + dy) / 4) * 4));
     g.setAttribute('transform', 'translate(' + d.x + ',' + d.y + ')');
     _labDrawBackdrop();
   }
@@ -832,7 +813,8 @@ function renderLabPanel() {
   var layout = document.getElementById('lab-layout');
   if (layout) layout.classList.toggle('has-panel', !!d);
   if (!d) return;
-  var ip = _labIp(d);
+  var ip = _labIp(d), main = 0;
+  function btnCls() { return 'btn btn-block ' + (main++ ? 'lab-btn-2' : 'btn-primary'); }
   var head = _labEl('div', 'lab-panel-head');
   var ic = _labEl('div', 'lab-panel-icon');
   var isv = _labSvg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' });
@@ -843,7 +825,7 @@ function renderLabPanel() {
   t.appendChild(_labEl('div', 'lab-panel-name', d.name));
   if (d.role) t.appendChild(_labEl('div', 'lab-panel-role', d.role));
   head.appendChild(t);
-  var x = _labButton('btn btn-ghost btn-sm btn-icon-only', 'x', '', closeLabPanel);
+  var x = _labButton('lab-x', 'x', '', closeLabPanel);
   x.title = 'Close'; x.setAttribute('aria-label', 'Close device panel');
   head.appendChild(x);
   panel.appendChild(head);
@@ -851,7 +833,7 @@ function renderLabPanel() {
   if (ip) {
     var row = _labEl('div', 'lab-ip');
     row.appendChild(_labEl('span', 'lab-ip-val', ip));
-    row.appendChild(_labButton('btn btn-ghost btn-sm', 'copy', 'Copy IP', function(){ _labCopy(ip, 'IP address'); }));
+    row.appendChild(_labButton('lab-link-btn', null, 'Copy IP', function(){ _labCopy(ip, 'IP address'); }));
     panel.appendChild(row);
     if (d.lan_ip) panel.appendChild(_labEl('div', 'lab-panel-role', d.lan_ip));
     var st = _labEl('div', 'lab-status');
@@ -864,7 +846,7 @@ function renderLabPanel() {
     var rs = _labEl('div', 'lab-action');
     var ru = _labUserField(d, 'rdp', 'Remote Desktop');
     rs.appendChild(ru.wrap);
-    rs.appendChild(_labButton('btn btn-primary btn-block', 'monitor', 'Open RDP', function() {
+    rs.appendChild(_labButton(btnCls(), 'monitor', 'Open RDP', function() {
       var u = _labReadUser(ru.input, LAB_RDP_USER_RE, false);
       if (u !== null) labDownloadRdp(d, u);
     }));
@@ -879,11 +861,11 @@ function renderLabPanel() {
     } else {
       var su = _labUserField(d, 'ssh', 'SSH');
       ss.appendChild(su.wrap);
-      ss.appendChild(_labButton('btn btn-primary btn-block', 'terminal', 'Open SSH', function() {
+      ss.appendChild(_labButton(btnCls(), 'terminal', 'Open SSH', function() {
         var u = _labReadUser(su.input, LAB_SSH_USER_RE, false);
         if (u !== null) labOpenSsh(d, u);
       }));
-      ss.appendChild(_labButton('btn btn-ghost btn-sm btn-block', 'copy', 'Copy SSH command', function() {
+      ss.appendChild(_labButton('btn btn-block lab-btn-2', 'copy', 'Copy SSH command', function() {
         var u = _labReadUser(su.input, LAB_SSH_USER_RE, true);
         if (u) _labCopy(labSshCommand(d, u), 'SSH command');
       }));
@@ -899,8 +881,8 @@ function renderLabPanel() {
   var webs = _labWebLinks(d);
   if (webs.length) {
     var ws = _labEl('div', 'lab-action');
-    webs.forEach(function(w, i) {
-      var a = _labEl('a', 'btn btn-block ' + (i ? 'btn-ghost' : 'btn-primary'));
+    webs.forEach(function(w) {
+      var a = _labEl('a', btnCls());
       a.href = w.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
       a.appendChild(_labIcon('external-link'));
       a.appendChild(document.createTextNode(w.label));
@@ -943,7 +925,7 @@ function _labPanelNet(panel, d) {
   if (vl.length) {
     box.appendChild(_labEl('div', 'lab-notes-label', 'VLANs'));
     var vr = _labEl('div', 'lab-vtags');
-    vl.forEach(function(v){ var nm = _labVlanName(v); vr.appendChild(_labEl('span', 'lab-vtag ' + _labVlanCls(v), 'VLAN ' + v + (nm ? ' ' + nm : ''))); });
+    vl.forEach(function(v){ var nm = _labVlanName(v); vr.appendChild(_labEl('span', 'lab-vtag', 'VLAN ' + v + (nm ? ' ' + nm : ''))); });
     box.appendChild(vr);
   }
   if (host) { box.appendChild(_labEl('div', 'lab-notes-label', 'Runs on')); box.appendChild(_labEl('div', 'lab-conn', host.name)); }
@@ -951,11 +933,15 @@ function _labPanelNet(panel, d) {
   if (rows.length) {
     box.appendChild(_labEl('div', 'lab-notes-label', 'Connections'));
     rows.forEach(function(r) {
-      var c = _labEl('div', 'lab-conn');
-      var mine = [r.mine, r.mineIp].filter(Boolean).join(' ');
-      c.appendChild(_labEl('div', null, (mine ? mine + ' to ' : '') + [r.o.name, r.theirs, r.theirsIp].filter(Boolean).join(' ')));
-      if (r.i.mgmt) c.appendChild(_labEl('span', 'lab-vtag lab-mtag', 'Management'));
-      if (r.i.vlan) c.appendChild(_labEl('span', 'lab-vtag ' + _labVlanCls(r.i.vlan), 'VLAN ' + r.i.vlan));
+      var c = _labEl('div', 'lab-crow');
+      var left = _labEl('div', 'lab-cport');
+      left.appendChild(_labEl('div', null, r.mine || (r.i.virtual ? 'Virtual' : 'Cable')));
+      if (r.mineIp) left.appendChild(_labEl('div', 'lab-cip', r.mineIp));
+      var right = _labEl('div', 'lab-cdev');
+      right.appendChild(_labEl('div', null, r.o.name));
+      var det = [r.theirs, r.theirsIp, r.i.vlan ? 'VLAN ' + r.i.vlan : '', r.i.mgmt ? 'Management' : ''].filter(Boolean).join('  \u00b7  ');
+      if (det) right.appendChild(_labEl('div', 'lab-cip', det));
+      c.appendChild(left); c.appendChild(right);
       box.appendChild(c);
     });
   }
@@ -1007,7 +993,7 @@ function _labApplyEditMode() {
   if (t) {
     t.style.display = can ? '' : 'none';
     t.setAttribute('aria-pressed', _labEditMode ? 'true' : 'false');
-    t.className = 'btn btn-sm ' + (_labEditMode ? 'btn-primary' : 'btn-ghost');
+    t.className = 'lab-tb' + (_labEditMode ? ' on' : '');
     var tx = document.getElementById('lab-edit-text');
     if (tx) tx.textContent = _labEditMode ? 'Done editing' : 'Edit mode';
   }
@@ -1211,8 +1197,8 @@ async function saveLabDevice() {
 
 // First grid position that does not overlap an existing device.
 function _labFreeSpot() {
-  for (var y = 100; y < 3000; y += 112) {
-    for (var x = 64; x <= 1168; x += 368) {
+  for (var y = 112; y < 3000; y += 116) {
+    for (var x = 64; x <= 1268; x += 400) {
       var clash = LAB_DEVICES.some(function(d){ return Math.abs(d.x - x) < LAB_NODE_W + 10 && Math.abs(d.y - y) < LAB_NODE_H + 10; });
       if (!clash) return { x: x, y: y };
     }

@@ -61,7 +61,7 @@
   Sentry.init({
     dsn: 'https://f3f1bff6420c01036025b7cb2a083b46@o4511426676916224.ingest.de.sentry.io/4511488467337296',
     environment: host === 'netsec-portal.pages.dev' ? 'production' : 'development',
-    release: 'netsec-portal@v219',
+    release: 'netsec-portal@v220',
 
     // Performance: sample 10% of transactions. Sentry free tier = 10k/month.
     tracesSampleRate: 0.1,
@@ -2110,9 +2110,9 @@
   <div class="lab-bar">
     <div class="lab-note"><i data-lucide="info" class="lab-note-icon"></i>Actions only work from a PC on the GulfIT network/VPN</div>
     <div class="lab-bar-btns">
-      <button type="button" class="btn btn-ghost btn-sm" onclick="openLabSetup()"><i data-lucide="terminal" class="btn-icon"></i>Set up SSH</button>
-      <button type="button" class="btn btn-primary btn-sm" id="lab-add-btn" onclick="openLabForm()" style="display:none"><i data-lucide="plus" class="btn-icon"></i>Add device</button>
-      <button type="button" class="btn btn-ghost btn-sm" id="lab-edit-toggle" onclick="toggleLabEdit()" aria-pressed="false" style="display:none"><i data-lucide="move" class="btn-icon"></i><span id="lab-edit-text">Edit mode</span></button>
+      <button type="button" class="lab-tb" onclick="openLabSetup()"><i data-lucide="terminal" class="btn-icon"></i>Set up SSH</button>
+      <button type="button" class="lab-tb" id="lab-add-btn" onclick="openLabForm()" style="display:none"><i data-lucide="plus" class="btn-icon"></i>Add device</button>
+      <button type="button" class="lab-tb" id="lab-edit-toggle" onclick="toggleLabEdit()" aria-pressed="false" style="display:none"><i data-lucide="move" class="btn-icon"></i><span id="lab-edit-text">Edit mode</span></button>
     </div>
   </div>
   <div class="lab-hint" id="lab-edit-hint" style="display:none">Drag a device to move it. Click it to edit or delete. Never put passwords in any field.</div>
@@ -2123,12 +2123,12 @@
         <span class="lab-found" id="lab-found" role="status"></span>
         <div class="lab-vlan-chips" id="lab-vlan-chips"></div>
         <div class="lab-zoom" role="group" aria-label="Zoom">
-          <button type="button" class="btn btn-ghost btn-sm" onclick="labZoomBy(-0.1)" title="Zoom out" aria-label="Zoom out">&minus;</button>
+          <button type="button" onclick="labZoomBy(-0.1)" title="Zoom out" aria-label="Zoom out">&minus;</button>
           <span class="lab-zoom-val" id="lab-zoom-val">100%</span>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="labZoomBy(0.1)" title="Zoom in" aria-label="Zoom in">+</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="labZoomFit()">Show all</button>
-          <button type="button" class="btn btn-ghost btn-sm" onclick="toggleLabFull()"><span id="lab-full-text">Full screen</span></button>
+          <button type="button" onclick="labZoomBy(0.1)" title="Zoom in" aria-label="Zoom in">+</button>
         </div>
+        <button type="button" class="lab-tb" onclick="labZoomFit()">Show all</button>
+        <button type="button" class="lab-tb" onclick="toggleLabFull()"><span id="lab-full-text">Full screen</span></button>
       </div>
       <div class="lab-topscroll" id="lab-topscroll" style="display:none" aria-hidden="true"><div></div></div>
       <div class="lab-canvas" id="lab-canvas" tabindex="-1"></div>
