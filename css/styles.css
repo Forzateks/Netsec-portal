@@ -4052,3 +4052,11 @@ body.lab-full .lab-board .lab-canvas { flex: 1 1 0; height: auto; min-height: 0;
 .lab-searching .lab-linkset.mgmt.hit .lab-end,
 .lab-showing .lab-linkset.mgmt.lab-used .lab-end { fill: var(--danger); }
 .lab-key-line.lab-key-mgmt { border-top-color: var(--danger); }
+
+/* == v223: choosing between lab maps ======================================= */
+.lab-maps { display: inline-flex; gap: 2px; padding: 4px; max-width: 100%; overflow-x: auto; background: var(--nx-surface); border-radius: var(--radius-full); scrollbar-width: none; }
+.lab-maps button { border: 0; background: none; color: var(--muted); border-radius: var(--radius-full); padding: 8px 16px; font: 600 13px var(--font-ui); white-space: nowrap; cursor: pointer; }
+.lab-maps button:hover { color: var(--text); }
+.lab-maps button[aria-pressed="true"] { background: var(--nx-primary); color: var(--color-on-primary); }
+.lab-maps button:focus-visible { outline: 2px solid var(--teal); outline-offset: -2px; }
+@media (max-width: 640px) { .lab-maps button { padding: 12px 14px; } }

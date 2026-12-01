@@ -1526,6 +1526,14 @@ CREATE TRIGGER lab_flows_stamp BEFORE INSERT OR UPDATE ON public.lab_flows
   FOR EACH ROW EXECUTE FUNCTION public.lab_devices_stamp();
 -- backup_read_table() allow-list: 'lab_flows' added.
 
+-- == v223: several lab maps (migration v223_lab_multiple_maps)
+ALTER TABLE public.lab_devices ADD COLUMN map text NOT NULL DEFAULT 'NetSec Lab Setup' CHECK (length(btrim(map)) BETWEEN 1 AND 60);
+ALTER TABLE public.lab_devices DROP CONSTRAINT lab_devices_name_key;
+ALTER TABLE public.lab_devices ADD CONSTRAINT lab_devices_map_name_key UNIQUE (map, name);
+ALTER TABLE public.lab_flows ADD COLUMN map text NOT NULL DEFAULT 'NetSec Lab Setup' CHECK (length(btrim(map)) BETWEEN 1 AND 60);
+ALTER TABLE public.lab_flows DROP CONSTRAINT lab_flows_name_key;
+ALTER TABLE public.lab_flows ADD CONSTRAINT lab_flows_map_name_key UNIQUE (map, name);
+
 COMMIT;
 
 -- End of schema. Apply the data dump next (netsec-backup-<DATE>.sql).

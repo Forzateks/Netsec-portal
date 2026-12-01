@@ -422,6 +422,16 @@
       "link_text": "Open My Sessions"
     },
     {
+      "id": "v223-lab-maps",
+      "version": "v223",
+      "released_at": "2026-12-01T07:38:30Z",
+      "category": "new",
+      "title": "Lab Map: choose which setup to see",
+      "body": "A switch at the top of the Lab Map now picks the setup you want to look at. Each one has its own diagram and traffic flows, and your choice is remembered on this device.",
+      "link": "lab-map",
+      "link_text": "Open Lab Map"
+    },
+    {
       "id": "v222-lab-map-steady",
       "version": "v222",
       "released_at": "2026-12-01T06:59:21Z",

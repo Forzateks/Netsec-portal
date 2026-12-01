@@ -360,6 +360,9 @@ Maps Supabase Auth users (auth.users) to employee identity used everywhere else 
 ### 7a-2. `lab_devices` (v217, Lab Map)
 Devices on the Lab Map diagram. Full SQL in `docs/schema.sql`.
 
+- v223: `map` names the diagram a device (and a flow) belongs to; the page shows a switch when there is more
+  than one. Names are unique per map. A device that appears on two maps is two rows, so update both.
+
 - **Read:** team members. **Add / edit / delete:** lab admins and managers. `anon` has no grants.
 - `ip` must be a private IPv4 address (blank is allowed for a plain box). `ssh_options` is limited to the
   four legacy options; the same list is in `js/features/lab-map.js` and `tools/netsecssh-setup.ps1` -

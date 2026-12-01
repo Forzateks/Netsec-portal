@@ -9,7 +9,10 @@
 //   - Device text is only ever written with textContent / setAttribute,
 //     never innerHTML.
 
-var LAB_DEVICES = [];
+var LAB_DEVICES = [];        // the devices of the map being shown
+var LAB_ALL = [];            // every device, all maps
+var _labMapName = '';        // which map is showing
+var LAB_DEFAULT_MAP = 'NetSec Lab Setup';
 var _labSelected = null;     // device id shown in the panel
 var _labEditMode = false;
 var _labEditing  = null;     // device id open in the form (null = new)
@@ -199,11 +202,62 @@ async function loadLabMap() {
     renderIcons();
     return;
   }
-  LAB_DEVICES = res.data || [];
+  LAB_ALL = res.data || [];
+  _labUseMap();
   _labLoaded = true;
   if (_labSelected != null && !_labFind(_labSelected)) _labSelected = null;
   renderLabMap();
   renderLabPanel();
+}
+
+// == MAPS ==
+// One table holds several diagrams; each device says which one it is on.
+function _labMapOf(d) { return String((d && d.map) || LAB_DEFAULT_MAP); }
+function _labMapNames() {
+  var names = [];
+  LAB_ALL.forEach(function(d){ if (names.indexOf(_labMapOf(d)) === -1) names.push(_labMapOf(d)); });
+  return names;
+}
+// Keeps the current map if it still exists, else the one last chosen on this
+// device, else the first. Then narrows LAB_DEVICES to it.
+function _labUseMap() {
+  var names = _labMapNames();
+  if (names.indexOf(_labMapName) === -1) {
+    var saved = '';
+    try { saved = localStorage.getItem('labMapChoice') || ''; } catch (e) { /* private window */ }
+    _labMapName = names.indexOf(saved) !== -1 ? saved : (names[0] || LAB_DEFAULT_MAP);
+  }
+  LAB_DEVICES = LAB_ALL.filter(function(d){ return _labMapOf(d) === _labMapName; });
+  _labMapTabs(names);
+}
+function _labMapTabs(names) {
+  var box = document.getElementById('lab-maps');
+  if (!box) return;
+  box.textContent = '';
+  box.style.display = names.length > 1 ? '' : 'none';
+  names.forEach(function(n) {
+    var b = _labEl('button', null, n);
+    b.type = 'button';
+    b.setAttribute('aria-pressed', n === _labMapName ? 'true' : 'false');
+    b.addEventListener('click', function(){ selectLabMap(n); });
+    box.appendChild(b);
+  });
+}
+function selectLabMap(name) {
+  if (name === _labMapName || _labMapNames().indexOf(name) === -1) return;
+  if (typeof labMotionStop === 'function') labMotionStop();
+  // The next map starts at its first flow and composes itself again.
+  if (typeof _labFilm !== 'undefined' && _labFilm) { _labFilm.index = 0; _labFilm.entered = false; }
+  _labMapName = name;
+  try { localStorage.setItem('labMapChoice', name); } catch (e) { /* private window */ }
+  _labSelected = null; _labVlan = null; _labQuery = ''; _labAutoFit = true;
+  var q = document.getElementById('lab-search'); if (q) q.value = '';
+  var f = document.getElementById('lab-found'); if (f) f.textContent = '';
+  var wrap = document.getElementById('lab-canvas'); if (wrap) { wrap.textContent = ''; wrap.scrollLeft = 0; wrap.scrollTop = 0; }
+  _labUseMap();
+  renderLabMap();
+  renderLabPanel();
+  var btn = document.querySelector('#lab-maps [aria-pressed="true"]'); if (btn) btn.focus({ preventScroll: true });
 }
 
 // Called on logout: the next person on this device must not see old data.
@@ -211,12 +265,12 @@ function resetLabMap() {
   if (typeof labMotionReset === 'function') labMotionReset();
   _labLoadSeq++;
   document.body.classList.remove('lab-full');
-  LAB_DEVICES = []; _labSelected = null; _labEditMode = false; _labEditing = null; _labLoaded = false; _labUsers = {};
+  LAB_DEVICES = []; LAB_ALL = []; _labMapName = ''; _labSelected = null; _labEditMode = false; _labEditing = null; _labLoaded = false; _labUsers = {};
   _labQuery = ''; _labAutoFit = true; _labZoom = 1; _labVlan = null;
   var q = document.getElementById('lab-search'); if (q) q.value = '';
   var ts = document.getElementById('lab-topscroll'); if (ts) ts.style.display = 'none';
   var fc = document.getElementById('lab-found'); if (fc) fc.textContent = '';
-  ['lab-canvas', 'lab-panel', 'lab-f-links', 'lab-f-groups', 'lab-f-sites', 'lab-f-runs', 'lab-vlan-chips', 'lab-tables'].forEach(function(id){ var e = document.getElementById(id); if (e) e.textContent = ''; });
+  ['lab-canvas', 'lab-panel', 'lab-f-links', 'lab-f-groups', 'lab-f-sites', 'lab-f-runs', 'lab-vlan-chips', 'lab-tables', 'lab-maps'].forEach(function(id){ var e = document.getElementById(id); if (e) e.textContent = ''; });
   var m = document.getElementById('lab-modal');
   if (m) {
     m.classList.remove('show');
@@ -1103,7 +1157,8 @@ function _labReadForm() {
     protocols: LAB_PROTOCOLS.filter(function(p){ return document.getElementById('lab-f-p-' + p).checked; }),
     icon: document.getElementById('lab-f-icon').value || null,
     site: val('site') || null, lan_ip: val('lanip') || null, runs_on: val('runs') ? Number(val('runs')) : null,
-    extra_links: [], connects_to: [], link_info: {}, vlans: [], vlan_table: [], port_table: []
+    extra_links: [], connects_to: [], link_info: {}, vlans: [], vlan_table: [], port_table: [],
+    map: _labMapName || LAB_DEFAULT_MAP
   };
   if (!row.name) return { error: 'Enter a device name.' };
   var lower = row.name.toLowerCase();
