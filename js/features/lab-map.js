@@ -190,6 +190,7 @@ async function loadLabMap() {
   } catch (e) { res = { data: null, error: e }; }
   if (seq !== _labLoadSeq || !currentUser) return;   // newer load, or logged out meanwhile
   if (res.error) {
+    if (typeof labMotionReset === 'function') labMotionReset();
     wrap.textContent = '';
     var box = _labEl('div', 'lab-empty');
     box.appendChild(_labEl('div', null, 'Could not load the lab map. Check your connection.'));
@@ -207,6 +208,7 @@ async function loadLabMap() {
 
 // Called on logout: the next person on this device must not see old data.
 function resetLabMap() {
+  if (typeof labMotionReset === 'function') labMotionReset();
   _labLoadSeq++;
   document.body.classList.remove('lab-full');
   LAB_DEVICES = []; _labSelected = null; _labEditMode = false; _labEditing = null; _labLoaded = false; _labUsers = {};
@@ -371,6 +373,7 @@ function renderLabMap() {
   var tools = document.getElementById('lab-tools');
   if (tools) tools.style.display = has ? '' : 'none';
   if (!has) {
+    if (typeof labMotionReset === 'function') labMotionReset();
     wrap.appendChild(_labEl('div', 'lab-empty', _labCanEdit() ? 'No devices yet. Turn on Edit mode and add the first one.' : 'No devices have been added yet.'));
     renderLabTables();
     _labSyncScroll();
@@ -389,6 +392,7 @@ function renderLabMap() {
   _labApplyZoom();
   wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
   _labApplySearch();
+  if (typeof labMotionAttach === 'function') labMotionAttach();
 }
 
 // == ZOOM + SCROLL ==
@@ -396,8 +400,7 @@ function _labFitZoom() {
   var wrap = document.getElementById('lab-canvas');
   if (!wrap || !wrap.clientWidth) return 1;
   var ext = _labExtent();
-  var maxH = parseFloat(getComputedStyle(wrap).maxHeight) || 600;
-  var z = Math.min((wrap.offsetWidth - 4) / ext.w, (maxH - 4) / ext.h);
+  var z = Math.min((wrap.clientWidth - 4) / ext.w, (wrap.clientHeight - 4) / ext.h);
   return Math.min(1.15, Math.max(LAB_ZOOM_MIN, z));
 }
 function _labApplyZoom() {
@@ -410,6 +413,7 @@ function _labApplyZoom() {
   var t = document.getElementById('lab-zoom-val');
   if (t) t.textContent = Math.round(_labZoom * 100) + '%';
   _labSyncScroll();
+  if (typeof labMotionZoomed === 'function') labMotionZoomed(svg);
 }
 function _labSetZoom(z) {
   var wrap = document.getElementById('lab-canvas');
@@ -430,7 +434,8 @@ function toggleLabFull(on) {
   document.body.classList.toggle('lab-full', full);
   var b = document.getElementById('lab-full-text');
   if (b) b.textContent = full ? 'Exit full screen' : 'Full screen';
-  if (_labLoaded && _labAutoFit) labZoomFit();
+  // A playing flow keeps its own framing; otherwise show the whole map.
+  if (_labLoaded && !(typeof _labFilm !== 'undefined' && _labFilm && _labFilm.state === 'playing')) labZoomFit();
   else _labSyncScroll();
 }
 document.addEventListener('keydown', function(e) {
@@ -545,6 +550,7 @@ function _labApplySearch() {
     l.classList.toggle('hit', byVlan && !_labQuery && Number(l.getAttribute('data-vlan')) === _labVlan);
   });
   if (found) found.textContent = _labQuery || byVlan ? (n ? n + ' found' : 'No device found') : '';
+  if (typeof labMotionFilter === 'function') labMotionFilter();
 }
 
 // == VLANS ==
@@ -675,6 +681,7 @@ function _labDrawBackdrop() {
     }
     gLinks.appendChild(g);
   });
+  if (typeof labMotionRedraw === 'function') labMotionRedraw();
 }
 
 function _labNode(d) {
@@ -1003,6 +1010,7 @@ function _labApplyEditMode() {
 
 function openLabForm(id) {
   if (!_labCanEdit()) return;
+  if (typeof labMotionStop === 'function') labMotionStop();
   var d = id != null ? _labFind(id) : null;
   if (id != null && !d) return;
   _labEditing = d ? d.id : null;

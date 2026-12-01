@@ -374,6 +374,12 @@ Devices on the Lab Map diagram. Full SQL in `docs/schema.sql`.
 - **Never store passwords, keys or tokens here. Never commit the rows or IPs: the repo is public.**
 - In Full Backup (`BACKUP_TABLES` and `backup_read_table()`).
 
+### 7a-3. `lab_flows` (v221, Lab Map flow player)
+Traffic-flow illustrations. `paths` is a list of routes, each a list of `lab_devices` ids
+(`[[a,b,c],[a,d,c]]`); two or more routes play together. A hop with no line is skipped. `prefer_mgmt`
+makes hops use a management line when there is one. Team members read; lab admins edit (no screen for
+this yet, use the dashboard). Same rule as `lab_devices`: never commit the rows.
+
 ---
 
 ### 7b. `customers`

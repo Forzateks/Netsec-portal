@@ -61,7 +61,7 @@
   Sentry.init({
     dsn: 'https://f3f1bff6420c01036025b7cb2a083b46@o4511426676916224.ingest.de.sentry.io/4511488467337296',
     environment: host === 'netsec-portal.pages.dev' ? 'production' : 'development',
-    release: 'netsec-portal@v220',
+    release: 'netsec-portal@v221',
 
     // Performance: sample 10% of transactions. Sentry free tier = 10k/month.
     tracesSampleRate: 0.1,
@@ -2108,7 +2108,7 @@
 <!-- ══ LAB MAP (v217) ══ -->
 <div class="screen" id="screen-labmap">
   <div class="lab-bar">
-    <div class="lab-note"><i data-lucide="info" class="lab-note-icon"></i>Actions only work from a PC on the GulfIT network/VPN</div>
+    <div class="lab-note">Actions only work from a PC on the GulfIT network/VPN</div>
     <div class="lab-bar-btns">
       <button type="button" class="lab-tb" onclick="openLabSetup()"><i data-lucide="terminal" class="btn-icon"></i>Set up SSH</button>
       <button type="button" class="lab-tb" id="lab-add-btn" onclick="openLabForm()" style="display:none"><i data-lucide="plus" class="btn-icon"></i>Add device</button>
@@ -2118,6 +2118,31 @@
   <div class="lab-hint" id="lab-edit-hint" style="display:none">Drag a device to move it. Click it to edit or delete. Never put passwords in any field.</div>
   <div class="lab-layout" id="lab-layout">
     <div class="card lab-board">
+      <section class="lab-player" id="lab-player" aria-label="Network flow player" hidden>
+        <div class="lab-player-bar">
+          <div class="lab-flow-choice">
+            <svg class="lab-flow-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M7 20h7c7 0 6-9 13-9h5M14 20c7 0 6 9 13 9h5"/><circle cx="8" cy="20" r="2.5"/><circle cx="32" cy="11" r="2.5"/><circle cx="32" cy="29" r="2.5"/></svg>
+            <div><label for="lab-flow-choice">Network flow</label><select id="lab-flow-choice"></select></div>
+          </div>
+          <div class="lab-transport" role="group" aria-label="Playback">
+            <button type="button" data-lab-action="previous" aria-label="Previous step" title="Previous step"><svg viewBox="0 0 24 24"><path d="M7 6v12m10-12-7 6 7 6"/></svg></button>
+            <button type="button" data-lab-action="play" aria-label="Play" title="Play"><svg viewBox="0 0 24 24"><path class="lab-play-shape" d="m9 5 10 7-10 7z"/><path class="lab-pause-shape" d="M9 6v12m6-12v12"/></svg></button>
+            <button type="button" data-lab-action="next" aria-label="Next step" title="Next step"><svg viewBox="0 0 24 24"><path d="M17 6v12M7 6l7 6-7 6"/></svg></button>
+            <button type="button" data-lab-action="replay" aria-label="Replay flow" title="Replay flow"><svg viewBox="0 0 24 24"><path d="M5 11a7 7 0 1 1 1.8 6.4M5 5v6h6"/></svg></button>
+            <button type="button" data-lab-action="stop" aria-label="Stop playback" title="Stop playback"><svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></svg></button>
+          </div>
+          <div class="lab-tour-tools">
+            <select id="lab-flow-speed" aria-label="Playback speed" title="Playback speed"><option value=".75">0.75×</option><option value="1" selected>1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>
+            <button type="button" data-lab-action="tour">Play all</button>
+          </div>
+        </div>
+        <div class="lab-film-time" id="lab-film-time" role="progressbar" aria-label="Flow progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div>
+        <div class="lab-caption-row">
+          <span id="lab-flow-count"></span>
+          <div id="lab-flow-caption" aria-live="polite" aria-atomic="true"><span aria-hidden="true"></span><span class="lab-sr-only"></span></div>
+          <small>Illustration, not live traffic</small>
+        </div>
+      </section>
       <div class="lab-tools" id="lab-tools" style="display:none">
         <input type="search" id="lab-search" placeholder="Find a device, IP or group" aria-label="Find a device" autocomplete="off" oninput="labSearch()" onkeydown="labSearchKey(event)">
         <span class="lab-found" id="lab-found" role="status"></span>
@@ -2131,7 +2156,7 @@
         <button type="button" class="lab-tb" onclick="toggleLabFull()"><span id="lab-full-text">Full screen</span></button>
       </div>
       <div class="lab-topscroll" id="lab-topscroll" style="display:none" aria-hidden="true"><div></div></div>
-      <div class="lab-canvas" id="lab-canvas" tabindex="-1"></div>
+      <div class="lab-canvas" id="lab-canvas" role="region" aria-label="Scrollable network map" tabindex="0"></div>
     </div>
     <aside class="card lab-panel" id="lab-panel" aria-label="Device details" aria-live="polite"></aside>
   </div>
@@ -3447,6 +3472,7 @@
 <script src="js/features/learning.js"></script>
 <script src="js/features/releases.js"></script>
 <script src="js/features/lab-map.js"></script>
+<script src="js/features/lab-motion.js"></script>
 <script src="js/core/init.js"></script>
 </body>
 </html>

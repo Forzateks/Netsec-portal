@@ -286,7 +286,7 @@ against `user_profiles.is_manager`) and `current_employee_name()`. See
 | `public_holidays` | Read | Add / remove (Admin Tools) |
 | `inventory_models` | Read + add (Inventory form) | Same + delete |
 | `learning_entries` (Team Learning) | Own rows only | All rows, can edit |
-| `lab_devices` (Lab Map) | Read; `is_lab_admin` users also edit | Full |
+| `lab_devices`, `lab_flows` (Lab Map) | Read; `is_lab_admin` users also edit | Full |
 | `user_profiles` | Read only (v217: no API writes; use the Supabase dashboard) | Same |
 | Full Backup | Only the `is_backup_responsible` user (via `backup_read_table()`, user menu) | Full |
 | Admin tools | None | Full |
@@ -305,7 +305,7 @@ Current tables (`docs/schema.sql`): `user_profiles`, `customers`, `vendors`,
 `comp_off_requests`, `inventory`, `inventory_activity_log`, `certificates`,
 `employee_skills`, `kb_articles`, `notifications`, `dashboard_alert_snoozes`,
 `engagement_activity_log`, `team_members`, `tasks`, `task_assignments`, `task_templates`,
-`task_template_assignees`, `backup_log`, `public_holidays`, `inventory_models`, `learning_entries`, `lab_devices`.
+`task_template_assignees`, `backup_log`, `public_holidays`, `inventory_models`, `learning_entries`, `lab_devices`, `lab_flows`.
 
 Key facts:
 - **`unified_sessions`** is now the single source of truth for session data (the old

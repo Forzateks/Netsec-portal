@@ -422,6 +422,16 @@
       "link_text": "Open My Sessions"
     },
     {
+      "id": "v221-lab-map-flows",
+      "version": "v221",
+      "released_at": "2026-12-01T06:22:20Z",
+      "category": "new",
+      "title": "Lab Map: watch how traffic flows",
+      "body": "Pick a flow on the Lab Map and press Play to watch it travel hop by hop, with the ports and addresses shown as it goes. Play all tours every flow. It is an illustration of the design, not live traffic.",
+      "link": "lab-map",
+      "link_text": "Open Lab Map"
+    },
+    {
       "id": "v220-lab-map-look",
       "version": "v220",
       "released_at": "2026-11-30T15:03:16Z",

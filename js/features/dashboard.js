@@ -1226,7 +1226,8 @@ var BACKUP_TABLES = [
   { table:'public_holidays',           sheet:'Public Holidays',      idCol:'id' },
   { table:'inventory_models',          sheet:'Inventory Models',     idCol:'id' },
   { table:'learning_entries',          sheet:'Team Learning',        idCol:'id' },
-  { table:'lab_devices',               sheet:'Lab Map',              idCol:'id', arrayCols:['protocols','connects_to'] }
+  { table:'lab_devices',               sheet:'Lab Map',              idCol:'id', arrayCols:['protocols','connects_to'] },
+  { table:'lab_flows',                 sheet:'Lab Flows',            idCol:'id' }
 ];
 
 // Escape a JS value into a SQL literal safe for an INSERT VALUES clause.
