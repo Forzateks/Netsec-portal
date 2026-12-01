@@ -13,6 +13,8 @@ var LAB_DEVICES = [];        // the devices of the map being shown
 var LAB_ALL = [];            // every device, all maps
 var _labMapName = '';        // which map is showing
 var LAB_DEFAULT_MAP = 'NetSec Lab Setup';
+var _labDetail = false;      // Simple view (default) or Details
+var _labLayer  = 'all';      // 'all' | 'data' | 'mgmt'
 var _labSelected = null;     // device id shown in the panel
 var _labEditMode = false;
 var _labEditing  = null;     // device id open in the form (null = new)
@@ -29,25 +31,24 @@ var _labVlan     = null;      // VLAN picked in the filter, or null
 var LAB_NODE_W = 260, LAB_NODE_H = 96, LAB_PAD = 16, LAB_LABEL_H = 28, LAB_SITE_PAD = 44, LAB_SITE_HEAD = 60;
 var LAB_ZOOM_MIN = 0.35, LAB_ZOOM_MAX = 1.6, LAB_ZOOM_READABLE = 0.62;
 
-// Standard network symbols, drawn on a 24x24 grid. Own drawings: vendor logos
-// are trademarks, so they are deliberately not used.
+// Labels shared by the icon picker and device search.
 var LAB_ICONS = {
-  pc:         { label: 'PC',                  d: ['M5 4h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'M8 20h8M12 16v4'] },
-  router:     { label: 'Router / SD-WAN edge', d: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z', 'M12 10V5.8m-1.7 1.7L12 5.8l1.7 1.7', 'M12 14v4.2m-1.7-1.7 1.7 1.7 1.7-1.7', 'M5.8 12H10m-1.7-1.7L10 12l-1.7 1.7', 'M18.2 12H14m1.7-1.7L14 12l1.7 1.7'] },
-  sdwan:      { label: 'SD-WAN appliance',     d: ['M4 4h16a1.5 1.5 0 0 1 1.5 1.5v13a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5v-13A1.5 1.5 0 0 1 4 4Z', 'M12 8l4.5 8h-9Z'] },
-  switch:     { label: 'Switch',              d: ['M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z', 'M7 10h9.5m-1.8-1.8 1.8 1.8-1.8 1.8', 'M17 14.2H7.5m1.8-1.8-1.8 1.8L9.3 16'] },
-  firewall:   { label: 'Firewall',            d: ['M3 5h18v14H3Z', 'M3 9.7h18M3 14.3h18M12 5v4.7M8 9.7v4.6M16 9.7v4.6M12 14.3V19'] },
-  lb:         { label: 'Load balancer',       d: ['M7 12a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0Z', 'M21.4 5a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0Z', 'M21.4 12a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0Z', 'M21.4 19a2.2 2.2 0 1 1-4.4 0 2.2 2.2 0 0 1 4.4 0Z', 'M7 12h10M6.7 11l10.5-5M6.7 13l10.5 5'] },
-  cloud:      { label: 'Cloud / overlay',     d: ['M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z'] },
-  globe:      { label: 'Website / VIP',       d: ['M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Z', 'M3 12h18', 'M12 3a14 14 0 0 1 0 18 14 14 0 0 1 0-18Z'] },
-  web:        { label: 'Web server',          d: ['M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'M3 9h18', 'M6.5 6.5h.01M9.5 6.5h.01', 'M9.5 12.5 7.5 14.5l2 2M14.5 12.5l2 2-2 2'] },
-  server:     { label: 'Server',              d: ['M5 4h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'M5 13h14a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2Z', 'M7 7.5h.01M7 16.5h.01M12 7.5h5M12 16.5h5'] },
-  windows:    { label: 'Windows server',      d: ['M4 4h16v16H4Z', 'M12 4v16M4 12h16'] },
-  monitoring: { label: 'Monitoring / SIEM',   d: ['M2.5 12h4l3-8 5 16 3-8h4'] },
-  controller: { label: 'Controller',          d: ['M4 7h8.5M17.5 7H20M4 17h2.5M11.5 17H20', 'M17.5 7a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z', 'M11.5 17a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0Z'] },
-  hypervisor: { label: 'Virtualisation host', d: ['M12 3 3 8l9 5 9-5-9-5Z', 'm3 12.5 9 5 9-5', 'm3 17 9 5 9-5'] },
-  storage:    { label: 'Storage / database',  d: ['M20 6c0 1.7-3.6 3-8 3S4 7.7 4 6s3.6-3 8-3 8 1.3 8 3Z', 'M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6', 'M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3'] },
-  device:     { label: 'Other device',        d: ['M6 4h12a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z', 'M9 9h6v6H9Z'] }
+  pc:         { label: 'PC' },
+  router:     { label: 'Router / SD-WAN edge' },
+  sdwan:      { label: 'SD-WAN appliance' },
+  switch:     { label: 'Switch' },
+  firewall:   { label: 'Firewall' },
+  lb:         { label: 'Load balancer' },
+  cloud:      { label: 'Cloud / overlay' },
+  globe:      { label: 'Website / VIP' },
+  web:        { label: 'Web server' },
+  server:     { label: 'Server' },
+  windows:    { label: 'Windows server' },
+  monitoring: { label: 'Monitoring / SIEM' },
+  controller: { label: 'Controller' },
+  hypervisor: { label: 'Virtualisation host' },
+  storage:    { label: 'Storage / database' },
+  device:     { label: 'Other device' }
 };
 function _labHasIcon(k) { return Object.prototype.hasOwnProperty.call(LAB_ICONS, k); }
 // The icon saved on the device, else a guess from its name and role.
@@ -70,11 +71,6 @@ function _labIconKey(d) {
   if (/\bpc\b|laptop|desktop|client/.test(t)) return 'pc';
   if (/server|linux/.test(t)) return 'server';
   return 'device';
-}
-function _labGlyph(d, attrs) {
-  var g = _labSvg('g', attrs);
-  LAB_ICONS[_labIconKey(d)].d.forEach(function(p){ g.appendChild(_labSvg('path', { d: p })); });
-  return g;
 }
 var LAB_PROTOCOLS = ['rdp', 'ssh', 'https', 'http'];
 var LAB_SSH_OPTIONS = [
@@ -179,6 +175,7 @@ async function loadLabMap() {
   var wrap = document.getElementById('lab-canvas');
   if (!wrap) return;
   var seq = ++_labLoadSeq;
+  try { _labDetail = localStorage.getItem('labDetail') === '1'; } catch (e) { /* private window */ }
   _labApplyEditMode();
   if (!_labLoaded) {
     wrap.textContent = '';
@@ -227,8 +224,94 @@ function _labUseMap() {
     try { saved = localStorage.getItem('labMapChoice') || ''; } catch (e) { /* private window */ }
     _labMapName = names.indexOf(saved) !== -1 ? saved : (names[0] || LAB_DEFAULT_MAP);
   }
-  LAB_DEVICES = LAB_ALL.filter(function(d){ return _labMapOf(d) === _labMapName; });
+  _labLayout();
   _labMapTabs(names);
+}
+
+// == LAYOUT ==
+// Works on copies, so the saved positions are never changed by drawing.
+// Details (and Edit mode): cards exactly where they were saved.
+// Simple: compact tiles, with each host's virtual machines listed inside it and
+// the same arrangement squeezed as far as the tiles allow.
+function _labSimple() { return !_labDetail && !_labEditMode; }
+function _labLayout() {
+  var list = LAB_ALL.filter(function(d){ return _labMapOf(d) === _labMapName; }).map(function(d) {
+    var c = Object.assign({}, d); c.w = LAB_NODE_W; c.h = LAB_NODE_H; c.inHost = false; return c;
+  });
+  LAB_DEVICES = list;
+  var hosts = list.map(function(h) {
+    var vms = list.filter(function(v){ return v.runs_on != null && Number(v.runs_on) === h.id && v !== h; });
+    vms.sort(function(a, b){ return a.y - b.y || a.x - b.x || a.id - b.id; });
+    return { h: h, vms: vms };
+  }).filter(function(x){ return x.vms.length; });
+
+  if (!_labSimple()) {
+    // Frame a host only when its VMs really sit under it and nothing else does.
+    hosts.forEach(function(x) {
+      var under = x.vms.every(function(v){ return Math.abs(v.x - x.h.x) < 40 && v.y > x.h.y; });
+      if (!under) return;
+      var bottom = Math.max.apply(null, x.vms.map(function(v){ return v.y + v.h; }));
+      var foreign = list.some(function(o) {
+        return o !== x.h && x.vms.indexOf(o) === -1 && o.x < x.h.x + x.h.w && o.x + o.w > x.h.x && o.y < bottom && o.y + o.h > x.h.y;
+      });
+      if (!foreign) x.vms.forEach(function(v){ v.inHost = true; });
+    });
+    return;
+  }
+
+  var blocks = [];
+  list.forEach(function(d){ d.w = 172; d.h = 104; });
+  hosts.forEach(function(x) {
+    x.h.w = 236; x.h.vmList = x.vms;
+    x.vms.forEach(function(v){ v.inHost = true; v.w = 236; v.h = 40; });
+  });
+  list.forEach(function(d) {
+    if (d.inHost) return;
+    blocks.push({ d: d, x: d.x, y: d.y, bw: d.w, bh: d.h + (d.vmList ? 8 + d.vmList.length * 46 + 14 : 0),
+      dh: LAB_NODE_H, right: d.x + LAB_NODE_W });
+  });
+  if (!blocks.length) return;
+  // Across: one column per distinct position, packed side by side.
+  var cols = [];
+  blocks.slice().sort(function(a, b){ return a.x - b.x; }).forEach(function(b) {
+    var c = cols[cols.length - 1];
+    if (!c || b.x - c.x >= 120) cols.push(c = { x: b.x, w: 0, sites: {} });
+    c.w = Math.max(c.w, b.bw); c.sites[b.d.site || ''] = 1; b.col = c;
+  });
+  var at = 64;
+  cols.forEach(function(c, n) {
+    var next = cols[n + 1];
+    c.at = at;
+    if (next) at += c.w + (Object.keys(c.sites).some(function(k){ return next.sites[k]; }) ? 92 : 156);
+  });
+  // Down: keep the arrangement, squeezed as far as the tallest stack allows.
+  var sy = 0;
+  blocks.forEach(function(a) {
+    blocks.forEach(function(b) {
+      if (b.col === a.col && b.y - a.y >= 60) sy = Math.max(sy, (a.bh + (a.d.site !== b.d.site ? 96 : 38)) / (b.y - a.y));
+    });
+  });
+  sy = Math.min(1.6, Math.max(0.4, sy || 0.7));
+  var my = Math.min.apply(null, blocks.map(function(b){ return b.y; }));
+  blocks.forEach(function(b) {
+    b.d.x = b.col.at; b.d.y = Math.round(116 + (b.y - my) * sy);
+    (b.d.vmList || []).forEach(function(v, i){ v.x = b.d.x; v.y = b.d.y + b.d.h + 8 + i * 46; });
+  });
+}
+function toggleLabDetail() {
+  _labDetail = !_labDetail;
+  try { localStorage.setItem('labDetail', _labDetail ? '1' : ''); } catch (e) { /* private window */ }
+  _labRelayout();
+}
+function _labRelayout() {
+  if (typeof labMotionStop === 'function') labMotionStop();
+  _labAutoFit = true;
+  _labApplyEditMode();
+  if (!_labLoaded) return;
+  var wrap = document.getElementById('lab-canvas'); if (wrap) { wrap.scrollLeft = 0; wrap.scrollTop = 0; }
+  _labLayout();
+  renderLabMap();
+  renderLabPanel();
 }
 function _labMapTabs(names) {
   var box = document.getElementById('lab-maps');
@@ -250,7 +333,7 @@ function selectLabMap(name) {
   if (typeof _labFilm !== 'undefined' && _labFilm) { _labFilm.index = 0; _labFilm.entered = false; }
   _labMapName = name;
   try { localStorage.setItem('labMapChoice', name); } catch (e) { /* private window */ }
-  _labSelected = null; _labVlan = null; _labQuery = ''; _labAutoFit = true;
+  _labSelected = null; _labVlan = null; _labLayer = 'all'; _labQuery = ''; _labAutoFit = true;
   var q = document.getElementById('lab-search'); if (q) q.value = '';
   var f = document.getElementById('lab-found'); if (f) f.textContent = '';
   var wrap = document.getElementById('lab-canvas'); if (wrap) { wrap.textContent = ''; wrap.scrollLeft = 0; wrap.scrollTop = 0; }
@@ -266,7 +349,7 @@ function resetLabMap() {
   _labLoadSeq++;
   document.body.classList.remove('lab-full');
   LAB_DEVICES = []; LAB_ALL = []; _labMapName = ''; _labSelected = null; _labEditMode = false; _labEditing = null; _labLoaded = false; _labUsers = {};
-  _labQuery = ''; _labAutoFit = true; _labZoom = 1; _labVlan = null;
+  _labQuery = ''; _labAutoFit = true; _labZoom = 1; _labVlan = null; _labLayer = 'all';
   var q = document.getElementById('lab-search'); if (q) q.value = '';
   var ts = document.getElementById('lab-topscroll'); if (ts) ts.style.display = 'none';
   var fc = document.getElementById('lab-found'); if (fc) fc.textContent = '';
@@ -282,8 +365,8 @@ function resetLabMap() {
 function _labExtent() {
   var w = 560, h = 260;
   LAB_DEVICES.forEach(function(d) {
-    w = Math.max(w, d.x + LAB_NODE_W + LAB_SITE_PAD + 24);
-    h = Math.max(h, d.y + LAB_NODE_H + LAB_SITE_PAD + 20);
+    w = Math.max(w, d.x + d.w + LAB_SITE_PAD + 24);
+    h = Math.max(h, d.y + d.h + LAB_SITE_PAD + 20);
   });
   return { w: w, h: h };
 }
@@ -329,24 +412,25 @@ function _labIfaces(d) {
 // Works out every line at once so lines that share a side of a box leave from
 // different points, and bent lines in the same gap each get their own lane.
 function _labRoutes() {
-  var W = LAB_NODE_W, H = LAB_NODE_H, links = [], sides = {};
+  var links = [], sides = {}, plain = _labSimple();
   LAB_DEVICES.forEach(function(d){ links = links.concat(_labLinksFrom(d)); });
   function end(d, side, other, name, ip) {
-    var e = { d: d, side: side, off: 0, other: other, label: !!(name || ip), w: Math.max(name.length * 6.6, ip.length * 6.2) };
+    var e = { d: d, side: side, off: 0, other: other, label: !plain && !!(name || ip), w: plain ? 0 : Math.max(name.length * 6.6, ip.length * 6.2) };
     var k = d.id + side; (sides[k] = sides[k] || []).push(e);
     return e;
   }
   links.forEach(function(l) {
     var a = l.a, b = l.b, i = l.info;
-    if (b.x >= a.x + W + 16)      { l.dir = 'h'; l.p = end(a, 'R', b, i.from, i.fromIp); l.q = end(b, 'L', a, i.to, i.toIp); }
-    else if (a.x >= b.x + W + 16) { l.dir = 'h'; l.p = end(a, 'L', b, i.from, i.fromIp); l.q = end(b, 'R', a, i.to, i.toIp); }
-    else if (b.y >= a.y + H + 4)  { l.dir = 'v'; l.p = end(a, 'B', b, i.from, i.fromIp); l.q = end(b, 'T', a, i.to, i.toIp); }
-    else if (a.y >= b.y + H + 4)  { l.dir = 'v'; l.p = end(a, 'T', b, i.from, i.fromIp); l.q = end(b, 'B', a, i.to, i.toIp); }
+    if (b.inHost && Number(b.runs_on) === a.id) { l.inhost = true; return; }
+    if (b.x >= a.x + a.w + 16)      { l.dir = 'h'; l.p = end(a, 'R', b, i.from, i.fromIp); l.q = end(b, 'L', a, i.to, i.toIp); }
+    else if (a.x >= b.x + b.w + 16) { l.dir = 'h'; l.p = end(a, 'L', b, i.from, i.fromIp); l.q = end(b, 'R', a, i.to, i.toIp); }
+    else if (b.y >= a.y + a.h + 4)  { l.dir = 'v'; l.p = end(a, 'B', b, i.from, i.fromIp); l.q = end(b, 'T', a, i.to, i.toIp); }
+    else if (a.y >= b.y + b.h + 4)  { l.dir = 'v'; l.p = end(a, 'T', b, i.from, i.fromIp); l.q = end(b, 'B', a, i.to, i.toIp); }
   });
   // Both ends of a labelled line use the same spacing, so pairs stay parallel.
   links.forEach(function(l){ if (l.p) { l.p.far = l.q.label; l.q.far = l.p.label; } });
   Object.keys(sides).forEach(function(k) {
-    var list = sides[k], vert = /[TB]$/.test(k), room = (vert ? W : H) - 20;
+    var list = sides[k], vert = /[TB]$/.test(k), room = (vert ? list[0].d.w : list[0].d.h) - 20;
     list.sort(function(m, n){ return vert ? m.other.x - n.other.x : m.other.y - n.other.y; });
     var lab = list.some(function(e){ return e.label || e.far; });
     var step = list.length > 1 ? Math.min(vert ? (lab ? 112 : 30) : (lab ? 34 : 20), room / (list.length - 1)) : 0;
@@ -354,17 +438,17 @@ function _labRoutes() {
   });
   function pos(e) {
     var d = e.d;
-    if (e.side === 'L') return { x: d.x,         y: d.y + H / 2 + e.off };
-    if (e.side === 'R') return { x: d.x + W,     y: d.y + H / 2 + e.off };
-    if (e.side === 'T') return { x: d.x + W / 2 + e.off, y: d.y };
-    return { x: d.x + W / 2 + e.off, y: d.y + H };
+    if (e.side === 'L') return { x: d.x,         y: d.y + d.h / 2 + e.off };
+    if (e.side === 'R') return { x: d.x + d.w,   y: d.y + d.h / 2 + e.off };
+    if (e.side === 'T') return { x: d.x + d.w / 2 + e.off, y: d.y };
+    return { x: d.x + d.w / 2 + e.off, y: d.y + d.h };
   }
   var lanes = {};
   links.forEach(function(l) {
     if (!l.p) return;
     var p = pos(l.p), q = pos(l.q), ax = l.dir === 'h' ? 'y' : 'x', gap = p[ax] - q[ax];
     // Straighten small steps when one end is free to move along its side.
-    if (gap && Math.abs(gap) <= (l.dir === 'h' ? H / 2 - 10 : W / 2 - 14)) {
+    if (gap && Math.abs(gap) <= (l.dir === 'h' ? Math.min(l.a.h, l.b.h) / 2 - 10 : Math.min(l.a.w, l.b.w) / 2 - 14)) {
       if (l.q.alone)      { l.q.off += gap; }
       else if (l.p.alone) { l.p.off -= gap; }
     }
@@ -388,8 +472,16 @@ function _labRoutes() {
     });
   });
   links.forEach(function(l) {
+    if (l.inhost) {
+      // Inside a host: down a narrow gutter beside its list of machines.
+      var gx = l.a.x - 8, ya = l.a.y + l.a.h / 2, yb = l.b.y + l.b.h / 2;
+      l.P = { x: l.a.x, y: ya }; l.Q = { x: l.b.x, y: yb };
+      l.path = 'M' + l.a.x + ' ' + ya + 'H' + gx + 'V' + yb + 'H' + l.b.x;
+      l.mid = { x: gx, y: (ya + yb) / 2 };
+      return;
+    }
     if (!l.p) {
-      l.P = { x: l.a.x + W / 2, y: l.a.y + H / 2 }; l.Q = { x: l.b.x + W / 2, y: l.b.y + H / 2 };
+      l.P = { x: l.a.x + l.a.w / 2, y: l.a.y + l.a.h / 2 }; l.Q = { x: l.b.x + l.b.w / 2, y: l.b.y + l.b.h / 2 };
       l.path = 'M' + l.P.x + ' ' + l.P.y + 'L' + l.Q.x + ' ' + l.Q.y;
       l.mid = { x: (l.P.x + l.Q.x) / 2, y: (l.P.y + l.Q.y) / 2 };
       return;
@@ -436,13 +528,14 @@ function renderLabMap() {
   _labVlanChips();
   renderLabTables();
   var svg = _labSvg('svg', { id: 'lab-svg', role: 'group', 'aria-label': 'Lab network diagram', 'font-family': 'Inter,sans-serif' });
-  if (_labEditMode) svg.setAttribute('class', 'lab-editing');
+  svg.setAttribute('class', (_labEditMode ? 'lab-editing ' : '') + (_labSimple() ? 'lab-simple' : 'lab-detail'));
+  labIconDefs(svg, 'map');
   var gGroups = _labSvg('g', { id: 'lab-g-groups' }), gLinks = _labSvg('g', { id: 'lab-g-links' }), gNodes = _labSvg('g', { id: 'lab-g-nodes' });
   svg.appendChild(gGroups); svg.appendChild(gNodes); svg.appendChild(gLinks);
   LAB_DEVICES.forEach(function(d){ gNodes.appendChild(_labNode(d)); });
   wrap.appendChild(svg);
   _labDrawBackdrop();
-  if (_labAutoFit) _labZoom = Math.max(LAB_ZOOM_READABLE, _labFitZoom());
+  if (_labAutoFit) _labZoom = Math.max(_labReadable(), _labFitZoom());
   _labApplyZoom();
   wrap.scrollLeft = keepX; wrap.scrollTop = keepY;
   _labApplySearch();
@@ -450,6 +543,7 @@ function renderLabMap() {
 }
 
 // == ZOOM + SCROLL ==
+function _labReadable() { return _labSimple() ? 0.5 : LAB_ZOOM_READABLE; }
 function _labFitZoom() {
   var wrap = document.getElementById('lab-canvas');
   if (!wrap || !wrap.clientWidth) return 1;
@@ -552,7 +646,7 @@ function _labWire() {
     lastW = window.innerWidth;
     clearTimeout(timer);
     timer = setTimeout(function(){
-      if (_labAutoFit && _labLoaded && wrap.clientWidth) { _labZoom = Math.max(document.body.classList.contains('lab-full') ? LAB_ZOOM_MIN : LAB_ZOOM_READABLE, _labFitZoom()); _labApplyZoom(); }
+      if (_labAutoFit && _labLoaded && wrap.clientWidth) { _labZoom = Math.max(document.body.classList.contains('lab-full') ? LAB_ZOOM_MIN : _labReadable(), _labFitZoom()); _labApplyZoom(); }
     }, 150);
   });
 }
@@ -560,7 +654,7 @@ function _labShowNode(id) {
   var wrap = document.getElementById('lab-canvas'), d = _labFind(id);
   if (!wrap || !d) return;
   var z = _labZoom, m = 24;
-  var x1 = d.x * z - m, x2 = (d.x + LAB_NODE_W) * z + m, y1 = d.y * z - m - LAB_LABEL_H, y2 = (d.y + LAB_NODE_H) * z + m;
+  var x1 = d.x * z - m, x2 = (d.x + d.w) * z + m, y1 = d.y * z - m - LAB_LABEL_H, y2 = (d.y + d.h) * z + m;
   var left = wrap.scrollLeft, topY = wrap.scrollTop;
   if (x2 > left + wrap.clientWidth) left = x2 - wrap.clientWidth;
   if (x1 < left) left = x1;
@@ -593,17 +687,20 @@ function _labApplySearch() {
   var svg = document.getElementById('lab-svg'), found = document.getElementById('lab-found'), n = 0;
   if (!svg) return;
   var byVlan = _labVlan != null;
-  svg.classList.toggle('lab-searching', !!_labQuery || byVlan);
+  var byMgmt = _labLayer === 'mgmt', mg = {};
+  if (byMgmt) LAB_DEVICES.forEach(function(d){ _labLinksFrom(d).forEach(function(l){ if (l.info.mgmt) { mg[l.a.id] = 1; mg[l.b.id] = 1; } }); });
+  svg.classList.toggle('lab-searching', !!_labQuery || byVlan || byMgmt);
+  svg.classList.toggle('lab-nomgmt', _labLayer === 'data');
   svg.querySelectorAll('.lab-node').forEach(function(g) {
     var d = _labFind(Number(g.getAttribute('data-id')));
-    var hit = !!d && (!!_labQuery || byVlan) && (!_labQuery || _labMatches(d, _labQuery)) && (!byVlan || _labVlansOf(d).indexOf(_labVlan) !== -1);
+    var hit = !!d && (!!_labQuery || byVlan || byMgmt) && (!_labQuery || _labMatches(d, _labQuery)) && (!byVlan || _labVlansOf(d).indexOf(_labVlan) !== -1) && (!byMgmt || !!mg[d.id]);
     if (hit) n++;
     g.classList.toggle('hit', hit);
   });
   svg.querySelectorAll('.lab-linkset').forEach(function(l) {
-    l.classList.toggle('hit', byVlan && !_labQuery && Number(l.getAttribute('data-vlan')) === _labVlan);
+    l.classList.toggle('hit', !_labQuery && (byMgmt ? l.classList.contains('mgmt') : byVlan && Number(l.getAttribute('data-vlan')) === _labVlan));
   });
-  if (found) found.textContent = _labQuery || byVlan ? (n ? n + ' found' : 'No device found') : '';
+  if (found) found.textContent = _labQuery ? (n ? n + ' found' : 'No device found') : '';
   if (typeof labMotionFilter === 'function') labMotionFilter();
 }
 
@@ -621,21 +718,39 @@ function _labVlanChips() {
   box.textContent = '';
   var all = _labAllVlans();
   if (_labVlan != null && all.indexOf(_labVlan) === -1) _labVlan = null;
+  function chip(text, on, title, act, key) {
+    var b = _labEl('button', 'lab-vchip' + (on ? ' on' : ''));
+    b.type = 'button';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    b.title = title;
+    if (key) b.appendChild(_labEl('span', 'lab-key-line ' + key));
+    b.appendChild(document.createTextNode(text));
+    b.addEventListener('click', act);
+    box.appendChild(b);
+  }
+  var mgmt = LAB_DEVICES.some(function(d){ return _labLinksFrom(d).some(function(l){ return l.info.mgmt; }); });
+  chip('Everything', _labLayer === 'all' && _labVlan == null, 'Show every connection', function(){ labSetView('all', null); });
+  if (mgmt) {
+    chip('Data', _labLayer === 'data', 'Hide management connections', function(){ labSetView('data', null); });
+    chip('Management', _labLayer === 'mgmt', 'Show only management connections', function(){ labSetView('mgmt', null); }, 'lab-key-mgmt');
+  }
   all.forEach(function(v) {
     var name = _labVlanName(v);
-    var b = _labEl('button', 'lab-vchip' + (v === _labVlan ? ' on' : ''), 'VLAN ' + v);
-    b.type = 'button';
-    b.setAttribute('aria-pressed', v === _labVlan ? 'true' : 'false');
-    b.title = v === _labVlan ? 'Show everything' : 'Show only VLAN ' + v + (name ? ' (' + name + ')' : '');
-    b.addEventListener('click', function(){ _labVlan = _labVlan === v ? null : v; _labVlanChips(); _labApplySearch(); });
-    box.appendChild(b);
+    chip('VLAN ' + v, v === _labVlan, 'Show only VLAN ' + v + (name ? ' (' + name + ')' : ''), function(){ labSetView('all', v); });
   });
-  [['lab-key-cable', 'Cable'], ['lab-key-virtual', 'Virtual'], ['lab-key-mgmt', 'Management']].forEach(function(k) {
-    var sp = _labEl('span', 'lab-key');
-    sp.appendChild(_labEl('span', 'lab-key-line ' + k[0]));
-    sp.appendChild(document.createTextNode(k[1]));
-    box.appendChild(sp);
-  });
+}
+// Pressing the view that is already on goes back to Everything.
+function labSetView(layer, vlan) {
+  if (layer === _labLayer && vlan === _labVlan) { layer = 'all'; vlan = null; }
+  _labLayer = layer; _labVlan = vlan;
+  _labVlanChips();
+  _labApplySearch();
+}
+// Pressing Play clears any filter first.
+function labClearView() {
+  var q = document.getElementById('lab-search'); if (q) q.value = '';
+  _labQuery = '';
+  labSetView('all', null);
 }
 function _labTable(heads, rows) {
   var wrap = _labEl('div', 'lab-tablewrap'), t = _labEl('table', 'lab-table'), tr = _labEl('tr'), th = _labEl('thead'), tb = _labEl('tbody');
@@ -662,9 +777,9 @@ function renderLabTables() {
   LAB_DEVICES.forEach(function(d) {
     var vl = _labRows(d.vlan_table), po = _labRows(d.port_table);
     if (!vl.length && !po.length) return;
-    var card = _labEl('div', 'card lab-tcard');
-    var head = _labEl('div', 'lab-tcard-head');
-    head.appendChild(_labEl('span', 'lab-tcard-title', d.name));
+    var card = _labEl('details', 'card lab-tcard');
+    var head = _labEl('summary', 'lab-tcard-head');
+    head.appendChild(_labEl('span', 'lab-tcard-title', 'VLANs and ports on ' + d.name));
     head.appendChild(_labEl('span', 'lab-hint', 'Kept by hand, not read live from the switch'));
     card.appendChild(head);
     var cols = _labEl('div', 'lab-tcols');
@@ -684,11 +799,12 @@ function _labDrawBackdrop() {
   function grow(map, key, name, d, site) {
     var g = map['k:' + key] || (map['k:' + key] = { name: name, site: site, x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity });
     g.x1 = Math.min(g.x1, d.x); g.y1 = Math.min(g.y1, d.y);
-    g.x2 = Math.max(g.x2, d.x + LAB_NODE_W); g.y2 = Math.max(g.y2, d.y + LAB_NODE_H);
+    g.x2 = Math.max(g.x2, d.x + d.w); g.y2 = Math.max(g.y2, d.y + d.h);
     return g;
   }
   LAB_DEVICES.forEach(function(d) {
-    var k = d.device_group || 'Other';
+    var own = d.inHost ? _labFind(Number(d.runs_on)) : null;
+    var k = (own || d).device_group || 'Other';
     grow(groups, (d.site || '') + '|' + k, k, d, d.site || '');
   });
   // A site frame goes round its group boxes, so it always has room for them.
@@ -696,7 +812,7 @@ function _labDrawBackdrop() {
     var g = groups[k];
     if (!g.site) return;
     var plain = g.name === g.site;
-    var top = g.y1 - (plain ? 0 : LAB_PAD + LAB_LABEL_H), pad = plain ? 4 : LAB_PAD;
+    var top = g.y1 - (_labSimple() ? 20 : plain ? 0 : LAB_PAD + LAB_LABEL_H), pad = plain ? 4 : LAB_PAD;
     var s = sites['k:' + g.site] || (sites['k:' + g.site] = { name: g.site, x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity });
     s.x1 = Math.min(s.x1, g.x1 - pad); s.y1 = Math.min(s.y1, top); s.x2 = Math.max(s.x2, g.x2 + pad); s.y2 = Math.max(s.y2, g.y2 + pad);
   });
@@ -707,14 +823,21 @@ function _labDrawBackdrop() {
     f.appendChild(_labSvg('text', { class: 'lab-site-label', x: s.x1 + LAB_PAD, y: s.y1 - LAB_SITE_HEAD + 46 }, s.name));
     gGroups.appendChild(f);
   });
-  Object.keys(groups).forEach(function(k) {
+  LAB_DEVICES.forEach(function(h) {
+    var vms = LAB_DEVICES.filter(function(v){ return v.inHost && Number(v.runs_on) === h.id; });
+    if (!vms.length) return;
+    var x1 = h.x - 16, y1 = h.y - 12, x2 = h.x + h.w + 12, y2 = h.y + h.h;
+    vms.forEach(function(v){ x2 = Math.max(x2, v.x + v.w + 12); y2 = Math.max(y2, v.y + v.h); });
+    gGroups.appendChild(_labSvg('rect', { class: 'lab-hostframe', x: x1, y: y1, rx: 26, width: x2 - x1, height: y2 - y1 + 12 }));
+  });
+  if (!_labSimple()) Object.keys(groups).forEach(function(k) {
     var g = groups[k], same = LAB_DEVICES.some(function(d){ return d.device_group === g.name && d.name.toLowerCase() === g.name.toLowerCase(); });
     if (same || (g.site && g.name === g.site)) return;   // the card already says it
     gGroups.appendChild(_labSvg('text', { class: 'lab-group-label', x: g.x1 + 2, y: g.y1 - 13 }, g.name));
   });
   _labRoutes().forEach(function(l) {
     var on = _labSelected != null && (l.a.id === _labSelected || l.b.id === _labSelected), i = l.info;
-    var g = _labSvg('g', { class: 'lab-linkset' + (on ? ' on' : '') + (i.virtual ? ' virtual' : '') + (i.mgmt ? ' mgmt' : ''), 'data-a': l.a.id, 'data-b': l.b.id, 'data-vlan': i.vlan || '' });
+    var g = _labSvg('g', { class: 'lab-linkset' + (on ? ' on' : '') + (i.virtual ? ' virtual' : '') + (i.mgmt ? ' mgmt' : '') + (l.inhost ? ' inhost' : ''), 'data-a': l.a.id, 'data-b': l.b.id, 'data-vlan': i.vlan || '' });
     g.appendChild(_labSvg('path', { class: 'lab-link', d: l.path }));
     g.appendChild(_labSvg('circle', { class: 'lab-end', cx: l.P.x, cy: l.P.y, r: 3 }));
     g.appendChild(_labSvg('circle', { class: 'lab-end', cx: l.Q.x, cy: l.Q.y, r: 3 }));
@@ -745,24 +868,28 @@ function _labNode(d) {
     transform: 'translate(' + d.x + ',' + d.y + ')', tabindex: '0', role: 'button', 'aria-label': label, 'data-id': d.id });
   var hv = d.runs_on != null ? _labFind(Number(d.runs_on)) : null;
   g.appendChild(_labSvg('title', {}, d.name + (d.role ? ' - ' + d.role : '') + (hv ? ' - virtual machine on ' + hv.name : '')));
-  g.appendChild(_labSvg('rect', { class: 'lab-node-box', width: LAB_NODE_W, height: LAB_NODE_H, rx: 18 }));
-  g.appendChild(_labSvg('rect', { class: 'lab-icon-tile', x: 16, y: 26, width: 44, height: 44, rx: 12 }));
-  g.appendChild(_labGlyph(d, { class: 'lab-glyph', transform: 'translate(26,36)' }));
-  var host = d.runs_on != null ? _labFind(Number(d.runs_on)) : null;
-  var tags = protos.map(function(p){ return p.toUpperCase(); }).concat(_labVlansOf(d).map(function(v){ return 'VLAN ' + v; }));
-  if (host) tags.push('VM');
-  var lines = [];
-  if (ip) lines.push(['lab-node-ip', ip]); else if (d.role) lines.push(['lab-node-ip', _labClip(d.role, 26)]);
-  if (d.lan_ip) lines.push(['lab-node-ip', _labClip(d.lan_ip, 27)]);
-  if (tags.length) lines.push(['lab-node-tags', _labClip(tags.join('  \u00b7  '), 36)]);
-  // Centre the block of text, however many lines the device has.
-  var step = 18, y0 = LAB_NODE_H / 2 - (lines.length * step) / 2 + 5;
-  g.appendChild(_labSvg('text', { class: 'lab-node-name', x: 72, y: y0 }, _labClip(d.name, 25)));
-  lines.forEach(function(l, n){ g.appendChild(_labSvg('text', { class: l[0], x: 72, y: y0 + step * (n + 1) }, l[1])); });
-  if (ip) {
-    var dot = _labSvg('circle', { class: 'lab-dot', cx: 58, cy: 68, r: 5 });
-    dot.appendChild(_labSvg('title', {}, 'Status unknown (not monitored)'));
-    g.appendChild(dot);
+  g.appendChild(_labSvg('rect', { class: 'lab-node-box', width: d.w, height: d.h, rx: d.h < 60 ? 12 : 18 }));
+  var art = labIconArt(_labIconKey(d), d.id);
+  if (_labSimple()) _labTile(g, d, ip, art);
+  else {
+    g.appendChild(_labSvg('rect', { class: 'lab-icon-tile', x: 11, y: 22, width: 52, height: 52, rx: 14 }));
+    art.setAttribute('transform', 'translate(11 22) scale(1.083333)');
+    g.appendChild(art);
+    var tags = protos.map(function(p){ return p.toUpperCase(); }).concat(_labVlansOf(d).map(function(v){ return 'VLAN ' + v; }));
+    if (hv) tags.push('VM');
+    var lines = [];
+    if (ip) lines.push(['lab-node-ip', ip]); else if (d.role) lines.push(['lab-node-ip', _labClip(d.role, 26)]);
+    if (d.lan_ip) lines.push(['lab-node-ip', _labClip(d.lan_ip, 27)]);
+    if (tags.length) lines.push(['lab-node-tags', _labClip(tags.join('  \u00b7  '), 36)]);
+    // Centre the block of text, however many lines the device has.
+    var step = 18, y0 = d.h / 2 - (lines.length * step) / 2 + 5;
+    g.appendChild(_labSvg('text', { class: 'lab-node-name', x: 72, y: y0 }, _labClip(d.name, 25)));
+    lines.forEach(function(l, n){ g.appendChild(_labSvg('text', { class: l[0], x: 72, y: y0 + step * (n + 1) }, l[1])); });
+    if (ip) {
+      var dot = _labSvg('circle', { class: 'lab-dot', cx: 60, cy: 72, r: 5 });
+      dot.appendChild(_labSvg('title', {}, 'Status unknown (not monitored)'));
+      g.appendChild(dot);
+    }
   }
   g.addEventListener('keydown', function(e) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); selectLabDevice(d.id, true); }
@@ -770,6 +897,34 @@ function _labNode(d) {
   g.addEventListener('click', function(){ if (!g._labDragged) selectLabDevice(d.id); g._labDragged = false; });
   g.addEventListener('pointerdown', function(e){ if (_labEditMode && _labCanEdit() && e.button === 0) _labStartDrag(e, g, d); });
   return g;
+}
+
+// Two balanced lines, broken at a space or dash.
+function _labWrapName(s, max) {
+  s = String(s || '');
+  if (s.length <= max) return [s];
+  var best = -1;
+  for (var i = 1; i < s.length; i++) {
+    var c = s.charAt(i - 1), at = c === '-' || c === '_' || c === ' ';
+    if (at && i <= max + 1 && s.length - i <= max + 2 && (best < 0 || Math.abs(i - s.length / 2) < Math.abs(best - s.length / 2))) best = i;
+  }
+  if (best < 0) best = max;
+  return [s.slice(0, best).replace(/ $/, ''), _labClip(s.slice(best), max + 2)];
+}
+// Simple view: a tile (icon over name) or, for a virtual machine, a row.
+function _labTile(g, d, ip, art) {
+  if (d.inHost) {
+    art.setAttribute('transform', 'translate(10 6) scale(.58)');
+    g.appendChild(art);
+    g.appendChild(_labSvg('text', { class: 'lab-row-name', x: 46, y: 25.5 }, _labClip(d.name, 26)));
+    return;
+  }
+  var mid = d.w / 2, name = _labWrapName(d.name, d.w > 200 ? 26 : 18), y = name.length > 1 ? 64 : 70;
+  art.setAttribute('transform', 'translate(' + (mid - 23) + ' 3) scale(.95)');
+  g.appendChild(art);
+  name.forEach(function(n, i){ g.appendChild(_labSvg('text', { class: 'lab-node-name', x: mid, y: y + i * 16, 'text-anchor': 'middle' }, n)); });
+  var line = ip || (name.length > 1 ? '' : _labClip(d.role, 24));
+  if (line) g.appendChild(_labSvg('text', { class: 'lab-node-ip', x: mid, y: y + name.length * 16 + 2, 'text-anchor': 'middle' }, line));
 }
 
 function selectLabDevice(id, focusPanel) {
@@ -835,7 +990,10 @@ async function _labSavePosition(d, oldX, oldY) {
   if (!ok) {
     d.x = oldX; d.y = oldY;
     showToast('Position not saved. Please try again.', { type: 'error' });
+  } else {
+    LAB_ALL.forEach(function(r){ if (r.id === d.id) { r.x = d.x; r.y = d.y; } });
   }
+  _labLayout();
   renderLabMap();
 }
 
@@ -878,8 +1036,9 @@ function renderLabPanel() {
   function btnCls() { return 'btn btn-block ' + (main++ ? 'lab-btn-2' : 'btn-primary'); }
   var head = _labEl('div', 'lab-panel-head');
   var ic = _labEl('div', 'lab-panel-icon');
-  var isv = _labSvg('svg', { viewBox: '0 0 24 24', width: 22, height: 22, 'aria-hidden': 'true' });
-  isv.appendChild(_labGlyph(d, { class: 'lab-glyph' }));
+  var isv = _labSvg('svg', { viewBox: '0 0 48 48', width: 44, height: 44, 'aria-hidden': 'true' });
+  labIconDefs(isv, 'panel');
+  isv.appendChild(labIconArt(_labIconKey(d), d.id));
   ic.appendChild(isv);
   head.appendChild(ic);
   var t = _labEl('div', 'lab-panel-titles');
@@ -1044,8 +1203,7 @@ function copyLabSetupCmd() {
 function toggleLabEdit() {
   if (!_labCanEdit()) return;
   _labEditMode = !_labEditMode;
-  _labApplyEditMode();
-  if (_labLoaded) { renderLabMap(); renderLabPanel(); }
+  _labRelayout();
 }
 function _labApplyEditMode() {
   var can = _labCanEdit();
@@ -1057,6 +1215,12 @@ function _labApplyEditMode() {
     t.className = 'lab-tb' + (_labEditMode ? ' on' : '');
     var tx = document.getElementById('lab-edit-text');
     if (tx) tx.textContent = _labEditMode ? 'Done editing' : 'Edit mode';
+  }
+  var dt = document.getElementById('lab-detail-toggle');
+  if (dt) {
+    dt.style.display = _labEditMode ? 'none' : '';
+    dt.setAttribute('aria-pressed', _labDetail ? 'true' : 'false');
+    dt.textContent = _labDetail ? 'Simple view' : 'Show details';
   }
   if (add)  add.style.display  = _labEditMode ? '' : 'none';
   if (hint) hint.style.display = _labEditMode ? '' : 'none';

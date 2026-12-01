@@ -61,7 +61,7 @@
   Sentry.init({
     dsn: 'https://f3f1bff6420c01036025b7cb2a083b46@o4511426676916224.ingest.de.sentry.io/4511488467337296',
     environment: host === 'netsec-portal.pages.dev' ? 'production' : 'development',
-    release: 'netsec-portal@v223',
+    release: 'netsec-portal@v224',
 
     // Performance: sample 10% of transactions. Sentry free tier = 10k/month.
     tracesSampleRate: 0.1,
@@ -2123,7 +2123,7 @@
         <div class="lab-player-bar">
           <div class="lab-flow-choice">
             <svg class="lab-flow-mark" viewBox="0 0 40 40" fill="none" aria-hidden="true"><path d="M7 20h7c7 0 6-9 13-9h5M14 20c7 0 6 9 13 9h5"/><circle cx="8" cy="20" r="2.5"/><circle cx="32" cy="11" r="2.5"/><circle cx="32" cy="29" r="2.5"/></svg>
-            <div><label for="lab-flow-choice">Network flow</label><select id="lab-flow-choice"></select></div>
+            <div><label for="lab-flow-choice">Watch traffic</label><select id="lab-flow-choice"></select></div>
           </div>
           <div class="lab-transport" role="group" aria-label="Playback">
             <button type="button" data-lab-action="previous" aria-label="Previous step" title="Previous step"><svg viewBox="0 0 24 24"><path d="M7 6v12m10-12-7 6 7 6"/></svg></button>
@@ -2145,7 +2145,7 @@
         </div>
       </section>
       <div class="lab-tools" id="lab-tools" style="display:none">
-        <input type="search" id="lab-search" placeholder="Find a device, IP or group" aria-label="Find a device" autocomplete="off" oninput="labSearch()" onkeydown="labSearchKey(event)">
+        <input type="search" id="lab-search" placeholder="Find a device or IP" aria-label="Find a device" autocomplete="off" oninput="labSearch()" onkeydown="labSearchKey(event)">
         <span class="lab-found" id="lab-found" role="status"></span>
         <div class="lab-vlan-chips" id="lab-vlan-chips"></div>
         <div class="lab-zoom" role="group" aria-label="Zoom">
@@ -2153,7 +2153,8 @@
           <span class="lab-zoom-val" id="lab-zoom-val">100%</span>
           <button type="button" onclick="labZoomBy(0.1)" title="Zoom in" aria-label="Zoom in">+</button>
         </div>
-        <button type="button" class="lab-tb" onclick="labZoomFit()">Show all</button>
+        <button type="button" class="lab-tb" id="lab-detail-toggle" onclick="toggleLabDetail()" aria-pressed="false">Show details</button>
+        <button type="button" class="lab-tb" onclick="labZoomFit()" title="Show the whole map">Fit</button>
         <button type="button" class="lab-tb" onclick="toggleLabFull()"><span id="lab-full-text">Full screen</span></button>
       </div>
       <div class="lab-topscroll" id="lab-topscroll" style="display:none" aria-hidden="true"><div></div></div>
@@ -3473,6 +3474,7 @@
 <script src="js/features/learning.js"></script>
 <script src="js/features/releases.js"></script>
 <script src="js/features/lab-map.js"></script>
+<script src="js/features/lab-icons.js"></script>
 <script src="js/features/lab-motion.js"></script>
 <script src="js/core/init.js"></script>
 </body>

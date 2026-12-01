@@ -9,7 +9,7 @@ function _labById(id) { return document.getElementById(id); }
 function _labClamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 function _labFlow(s) { return s.flows[s.index]; }
 function _labStep(s) { return _labFlow(s).steps[s.step]; }
-function _labBlocked() { return _labEditMode || !!_labQuery || _labVlan != null; }
+function _labBlocked() { return _labEditMode || !!_labQuery || _labVlan != null || _labLayer !== 'all'; }
 
 function labMotionWake() {
   if (_labFilm && !_labFilm.active) labMotionAttach();
@@ -371,11 +371,11 @@ function _labBindDrawing(s) {
   svg.querySelectorAll('.lab-node').forEach(function(g) {
     s.nodes.set(g.dataset.id, g);
     if (!g.querySelector('.lab-arrival')) {
-      var tile = g.querySelector('.lab-icon-tile'), breath = tile.cloneNode(false);
+      var tile = g.querySelector('.lab-icon-tile') || g.querySelector('.lab-node-box'), breath = tile.cloneNode(false);
       breath.setAttribute('class', 'lab-breath');
       tile.after(breath);
       g.appendChild(_labSvg('rect', {class: 'lab-arrival', x: -3, y: -3, rx: 20,
-        width: LAB_NODE_W + 6, height: LAB_NODE_H + 6, 'aria-hidden': 'true', 'pointer-events': 'none'}));
+        width: _labFind(Number(g.dataset.id)).w + 6, height: _labFind(Number(g.dataset.id)).h + 6, 'aria-hidden': 'true', 'pointer-events': 'none'}));
     }
   });
   s.edges = new Map();
@@ -430,9 +430,9 @@ function _labCompile(s) {
     var steps = beats.filter(Boolean).map(function(beat) { return Array.from(beat); });
     if (steps.length) s.flows.push({row: row, steps: steps, ids: ids, edges: edges});
   });
-  s.traffic = s.cables.filter(function(e) { return !e.info.mgmt; });
+  s.traffic = s.cables.filter(function(e) { return !e.info.mgmt && !e.g.classList.contains('inhost'); });
   s.flows.forEach(function(flow) {
-    flow.edges.forEach(function(e) { if (!e.info.mgmt) s.traffic.push(e, e); });
+    flow.edges.forEach(function(e) { if (!e.info.mgmt && !e.g.classList.contains('inhost')) s.traffic.push(e, e); });
   });
   var match = previous ? s.flows.findIndex(function(f) { return f.row === previous.row; }) : -1;
   s.index = match >= 0 ? match : _labClamp(s.index, 0, Math.max(0, s.flows.length - 1));
@@ -518,7 +518,8 @@ function _labSpace(e) {
 function _labControls(s) {
   s.player.hidden = !s.active || !s.svg;
   var flow = _labFlow(s), idle = s.state === 'idle', playing = s.state === 'playing';
-  var disabled = !flow || _labBlocked(), a = s.actions;
+  var disabled = !flow || _labEditMode, a = s.actions;
+  s.player.classList.toggle('lab-active', !idle);
   s.choice.disabled = !flow || _labEditMode;
   s.speed.disabled = a.tour.disabled = a.play.disabled = a.replay.disabled = disabled;
   a.previous.disabled = disabled || idle || s.step === 0;
@@ -536,7 +537,6 @@ function _labControls(s) {
   s.count.textContent = count;
   var caption;
   if (_labEditMode) caption = 'Finish editing to play a flow.';
-  else if (_labQuery || _labVlan != null) caption = 'Clear the filter to play a flow.';
   else if (!flow) caption = s.error ? 'Flows could not be loaded.' : s.ready ? 'No connected paths are available.' : '';
   else if (idle) caption = typeof flow.row.description === 'string' ? flow.row.description : '';
   else caption = _labSummary(_labStep(s));
@@ -567,7 +567,8 @@ function _labChoiceChange(e) {
 
 function _labTransport(e) {
   var s = _labFilm, btn = e.target.closest('[data-lab-action]');
-  if (!btn || btn.disabled || !_labFlow(s) || _labBlocked()) return;
+  if (!btn || btn.disabled || !_labFlow(s) || _labEditMode) return;
+  if (_labBlocked()) labClearView();
   var action = btn.dataset.labAction;
   if (action === 'stop' || action === 'tour' && s.tour) { labMotionStop(); return; }
   if (action === 'play' && s.state === 'playing') {
@@ -679,7 +680,7 @@ function _labShowStep(s) {
     var moving = s.phase !== 'establish' && !s.media.matches && index < 6;
     var p = _labPacket(s, hop, moving);
     var sender = s.nodes.get(hop.reverse ? hop.edge.b : hop.edge.a);
-    if (s.phase === 'hop' && s.elapsed < s.depart && !s.media.matches) s.senders.set(sender, sender.querySelector('.lab-icon-tile'));
+    if (s.phase === 'hop' && s.elapsed < s.depart && !s.media.matches) s.senders.set(sender, sender.querySelector('.lab-icon-tile') || sender.querySelector('.lab-art'));
     s.packets.push(p);
     s.travel = Math.max(s.travel, p.time + s.depart);
   });
@@ -826,8 +827,8 @@ function _labBounds(ids) {
     var d = _labFind(Number(id));
     box.left = Math.min(box.left, d.x - 26);
     box.top = Math.min(box.top, d.y - 34);
-    box.right = Math.max(box.right, d.x + LAB_NODE_W + 26);
-    box.bottom = Math.max(box.bottom, d.y + LAB_NODE_H + 26);
+    box.right = Math.max(box.right, d.x + d.w + 26);
+    box.bottom = Math.max(box.bottom, d.y + d.h + 26);
   });
   return box;
 }

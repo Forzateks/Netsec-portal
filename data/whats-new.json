@@ -422,6 +422,16 @@
       "link_text": "Open My Sessions"
     },
     {
+      "id": "v224-lab-map-simple",
+      "version": "v224",
+      "released_at": "2026-12-01T08:30:14Z",
+      "category": "new",
+      "title": "Lab Map: a simpler view with living icons",
+      "body": "The Lab Map now opens in a simple view: bigger tiles with realistic icons, virtual machines listed inside their host, and no port labels until you want them. Use Show details for ports and addresses, and Everything, Data, Management or a VLAN to choose which connections you see.",
+      "link": "lab-map",
+      "link_text": "Open Lab Map"
+    },
+    {
       "id": "v223-lab-maps",
       "version": "v223",
       "released_at": "2026-12-01T07:38:30Z",
