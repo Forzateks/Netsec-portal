@@ -28,7 +28,7 @@ function labMotionAttach() {
       rows: [], flows: [], index: 0, step: 0, elapsed: 0, state: 'idle',
       rate: 1, seq: -1, ticket: 0, active: false, tour: false, moved: false,
       frame: 0, timer: 0, introTimer: 0, clock: null, entered: false, packets: [], lights: [], streams: new Map(), breaths: new Set(),
-      senders: new Map(), rings: new Map(), idleFrame: 0, streamTime: 0, phase: 'hop'
+      senders: new Map(), rings: new Map(), idleFrame: 0, streamTime: 0, phase: 'hop', view: null
     };
     s.actions = {};
     player.querySelectorAll('[data-lab-action]').forEach(function(b) {
@@ -227,7 +227,7 @@ function _labUserInput(e) {
 }
 
 function _labInputScope(s) {
-  var needed = s.active && (s.introTimer || s.state !== 'idle' && s.state !== 'ended' && !s.moved && !s.media.matches);
+  var needed = s.active && (s.introTimer || s.view || s.state !== 'idle' && s.state !== 'ended' && !s.moved && !s.media.matches);
   if (!needed) {
     if (s.inputs) s.inputs.abort();
     s.inputs = null;
@@ -585,7 +585,7 @@ function _labTransport(e) {
   if (action === 'previous' || action === 'next') {
     var step = s.state === 'idle' ? 0 : s.step + (action === 'next' ? 1 : -1);
     _labCancelClock(s);
-    _labDropCamera(s, true);
+    s.camera = null;
     s.step = _labClamp(step, 0, _labFlow(s).steps.length - 1);
     s.state = 'paused';
     s.phase = 'hop';
@@ -689,7 +689,7 @@ function _labShowStep(s) {
 }
 
 function _labPaint(s) {
-  var zoom = _labClamp(s.camera ? s.camera.z : _labZoom, .01, LAB_ZOOM_MAX);
+  var zoom = _labClamp(s.view ? s.view.z : _labZoom, .01, LAB_ZOOM_MAX);
   s.packets.forEach(function(p) {
     if (p.arrived) return;
     var t = s.media.matches ? 1 : _labClamp((s.elapsed - s.depart) / p.time, 0, 1);
@@ -858,18 +858,46 @@ function _labShotCenter(lo, hi, previous, halfView, rate) {
   var nearest = _labClamp(previous, hi - halfView, lo + halfView);
   return middle + (nearest - middle) * (rate > 1 ? .85 : .50);
 }
+// Camera mode: the SVG becomes exactly the size of the visible area and only
+// the drawing inside it moves. It is entered once per playback and left once,
+// when the person takes over or the flow is stopped. Swapping the SVG's size
+// for every hop (v221) made the whole map jump as each device was reached.
+function _labEnterView(s) {
+  if (s.view) return true;
+  var wrap = s.canvas, w = wrap.clientWidth, h = wrap.clientHeight;
+  if (!w || !h) return false;
+  var rect = s.svg.getBoundingClientRect(), frame = wrap.getBoundingClientRect();
+  s.view = {x: rect.left - frame.left - wrap.clientLeft, y: rect.top - frame.top - wrap.clientTop,
+    z: rect.width / _labExtent().w, w: w, h: h, label: ''};
+  s.svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+  s.svg.setAttribute('width', w);
+  s.svg.setAttribute('height', h);
+  _labApplyView(s);
+  wrap.scrollLeft = wrap.scrollTop = 0;
+  s.scrollX = s.scrollY = 0;
+  return true;
+}
+
+function _labApplyView(s) {
+  var v = s.view, label = Math.round(v.z * 100) + '%';
+  s.stage.setAttribute('transform', 'translate(' + v.x + ' ' + v.y + ') scale(' + v.z + ')');
+  if (label !== v.label) {
+    v.label = label;
+    var out = _labById('lab-zoom-val');
+    if (out) out.textContent = label;
+  }
+}
+
 function _labFrameRoute(s, shot) {
   if (s.media.matches || s.moved) return;
-  _labDropCamera(s, true);
-  var wrap = s.canvas, w = wrap.clientWidth, h = wrap.clientHeight;
-  if (!w || !h) return;
+  s.camera = null;
+  if (!_labEnterView(s)) return;
+  var view = s.view, w = view.w, h = view.h;
   var flow = _labFlow(s), box = _labShotBox(flow.ids, flow.edges);
   var fit = _labFitBox(box, w, h);
   s.follow = fit < .70;
   var track = s.follow && (shot === 'track' || shot === 'inspect');
-  var rect = s.svg.getBoundingClientRect(), viewport = wrap.getBoundingClientRect();
-  var x = rect.left - viewport.left - wrap.clientLeft, y = rect.top - viewport.top - wrap.clientTop;
-  var z = _labZoom;
+  var x = view.x, y = view.y, z = view.z;
   if (track) {
     var ids = new Set(), edges = new Set();
     _labStep(s).forEach(function(hop) { ids.add(hop.edge.a); ids.add(hop.edge.b); edges.add(hop.edge); });
@@ -887,8 +915,7 @@ function _labFrameRoute(s, shot) {
   var ext = _labExtent(), scaledW = Math.floor(ext.w * endZ), scaledH = Math.floor(ext.h * endZ);
   var endX = scaledW < w ? (w - scaledW) / 2 : _labClamp(w / 2 - cx * endZ, w - scaledW, 0);
   var endY = _labClamp(h / 2 - cy * endZ, Math.min(0, h - scaledH), 0);
-  s.scrollX = wrap.scrollLeft;
-  s.scrollY = wrap.scrollTop;
+  _labInputScope(s);
   if (Math.abs(endX - x) + Math.abs(endY - y) < 1 && Math.abs(z - endZ) < .002) return;
   // Bound the screen displacement of the centre and the zoom at the perimeter.
   var shift = Math.hypot(endX + startCX * endZ - w / 2, endY + startCY * endZ - h / 2);
@@ -897,40 +924,34 @@ function _labFrameRoute(s, shot) {
   var duration = track ? Math.max(minimum, (s.travel - s.depart) / s.rate) : minimum;
   s.rateLimit = (s.travel - s.depart) / minimum;
   _labAutoFit = false;
-  s.camera = {x: x, y: y, z: z, startX: x, startY: y, startZ: z,
-    endX: endX, endY: endY, endZ: endZ, elapsed: 0, duration: duration,
-    track: shot === 'track', inspect: shot === 'inspect', scrollX: s.scrollX, scrollY: s.scrollY};
-  // A stationary SVG viewport clips the transformed drawing and leaves native scroll
-  // offsets alone. One SVG unit here is one CSS pixel, including non-scaling dashes.
-  var sw = Math.max(w, Math.round(rect.width)), sh = Math.max(h, Math.round(rect.height));
-  s.svg.setAttribute('viewBox', '0 0 ' + sw + ' ' + sh);
-  s.svg.setAttribute('width', sw);
-  s.svg.setAttribute('height', sh);
-  _labMoveCamera(s, 0);
+  s.camera = {startX: x, startY: y, startZ: z, endX: endX, endY: endY, endZ: endZ,
+    elapsed: 0, duration: duration, track: shot === 'track', inspect: shot === 'inspect'};
 }
 
 function _labMoveCamera(s, time) {
-  var c = s.camera, t = _labEase(time);
-  c.x = c.startX + (c.endX - c.startX) * t;
-  c.y = c.startY + (c.endY - c.startY) * t;
-  c.z = c.startZ + (c.endZ - c.startZ) * t;
-  s.stage.setAttribute('transform', 'translate(' + (c.x + c.scrollX) + ' ' + (c.y + c.scrollY) + ') scale(' + c.z + ')');
-  if (time === 1) _labDropCamera(s, true);
+  var c = s.camera, v = s.view, k = _labEase(time);
+  if (!c || !v) return;
+  v.x = c.startX + (c.endX - c.startX) * k;
+  v.y = c.startY + (c.endY - c.startY) * k;
+  v.z = c.startZ + (c.endZ - c.startZ) * k;
+  _labApplyView(s);
+  if (time === 1) s.camera = null;       // the move is over; camera mode stays
 }
 
+// Leave camera mode: hand the same picture back to native zoom and scroll.
 function _labDropCamera(s, keepView) {
-  var c = s.camera;
-  if (!c) return;
   s.camera = null;
-  s.stage.removeAttribute('transform');
+  var v = s.view;
+  if (!v) return;
+  s.view = null;
+  if (s.stage) s.stage.removeAttribute('transform');
   if (s.svg !== _labById('lab-svg')) return;
   var wrap = s.canvas;
-  var dx = wrap.scrollLeft - c.scrollX, dy = wrap.scrollTop - c.scrollY;
-  if (keepView) _labZoom = c.z;
+  if (keepView) _labZoom = v.z;
   _labApplyZoom();
   if (keepView) {
-    wrap.scrollLeft = dx - c.x;
-    wrap.scrollTop = dy - c.y;
+    wrap.scrollLeft = -v.x;
+    wrap.scrollTop = -v.y;
   }
   s.scrollX = wrap.scrollLeft;
   s.scrollY = wrap.scrollTop;

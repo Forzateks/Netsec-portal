@@ -422,6 +422,16 @@
       "link_text": "Open My Sessions"
     },
     {
+      "id": "v222-lab-map-steady",
+      "version": "v222",
+      "released_at": "2026-12-01T06:59:21Z",
+      "category": "fixed",
+      "title": "Lab Map: steadier animation, red management lines",
+      "body": "Playing a flow no longer shakes or jumps as it reaches each device. Management cables are now drawn in red so they stand out from data cables.",
+      "link": "lab-map",
+      "link_text": "Open Lab Map"
+    },
+    {
       "id": "v221-lab-map-flows",
       "version": "v221",
       "released_at": "2026-12-01T06:22:20Z",
