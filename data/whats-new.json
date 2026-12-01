@@ -422,6 +422,16 @@
       "link_text": "Open My Sessions"
     },
     {
+      "id": "v226-lab-rdp-direct",
+      "version": "v226",
+      "released_at": "2026-12-01T11:37:02Z",
+      "category": "new",
+      "title": "Lab Map: open Remote Desktop in one click",
+      "body": "Open RDP can now start Remote Desktop straight away, with no file to download. Press Set up this PC on the Lab Map, run the new setup file once (even if you ran the SSH one before), and tick the box.",
+      "link": "lab-map",
+      "link_text": "Open Lab Map"
+    },
+    {
       "id": "v225-lab-map-sharp",
       "version": "v225",
       "released_at": "2026-12-01T11:24:05Z",

@@ -365,7 +365,7 @@ Devices on the Lab Map diagram. Full SQL in `docs/schema.sql`.
 
 - **Read:** team members. **Add / edit / delete:** lab admins and managers. `anon` has no grants.
 - `ip` must be a private IPv4 address (blank is allowed for a plain box). `ssh_options` is limited to the
-  four legacy options; the same list is in `js/features/lab-map.js` and `tools/netsecssh-setup.ps1` -
+  four legacy options; the same list is in `js/features/lab-map.js` and `tools/netsec-links-setup.ps1` -
   change all three together.
 - `connects_to` holds the ids a line is drawn to; deleting a device removes them by trigger.
 - `icon` (v218): which symbol to draw; NULL = chosen from the name and role. The allowed list is a CHECK

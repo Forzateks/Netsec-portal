@@ -61,7 +61,7 @@
   Sentry.init({
     dsn: 'https://f3f1bff6420c01036025b7cb2a083b46@o4511426676916224.ingest.de.sentry.io/4511488467337296',
     environment: host === 'netsec-portal.pages.dev' ? 'production' : 'development',
-    release: 'netsec-portal@v225',
+    release: 'netsec-portal@v226',
 
     // Performance: sample 10% of transactions. Sentry free tier = 10k/month.
     tracesSampleRate: 0.1,
@@ -2018,15 +2018,16 @@
 </div>
 <div class="modal-overlay" id="lab-setup-modal">
   <div class="modal" style="max-width:560px">
-    <div class="modal-title">Set up SSH on this PC</div>
+    <div class="modal-title">One-click RDP and SSH on this PC</div>
     <ol class="lab-steps">
-      <li>Download the setup file: <a href="/tools/netsecssh-setup.ps1" download="netsecssh-setup.ps1">netsecssh-setup.ps1</a></li>
+      <li>Download the setup file: <a href="/tools/netsec-links-setup.ps1" download="netsec-links-setup.ps1">netsec-links-setup.ps1</a></li>
       <li>Open <b>PowerShell</b> from the Start menu, paste this and press Enter:
-        <code class="lab-cmd" id="lab-setup-cmd">powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\netsecssh-setup.ps1"</code>
+        <code class="lab-cmd" id="lab-setup-cmd">powershell -ExecutionPolicy Bypass -File "$HOME\Downloads\netsec-links-setup.ps1"</code>
         <button type="button" class="btn btn-ghost btn-sm" onclick="copyLabSetupCmd()"><i data-lucide="copy" class="btn-icon"></i>Copy command</button></li>
-      <li>Click <b>Open SSH</b> on a device. Your browser asks first; allow it.</li>
+      <li>Tick the box below, then click <b>Open RDP</b> or <b>Open SSH</b> on a device. Your browser asks first; allow it.</li>
     </ol>
-    <div class="lab-hint">Windows only. No admin rights needed, and no passwords are stored. To remove it, run the same command with -Uninstall at the end.</div>
+    <label class="lab-check" style="margin-bottom:12px"><input type="checkbox" id="lab-rdp-direct" onchange="labSetRdpDirect(this.checked)">I have run the setup: open RDP directly on this PC</label>
+    <div class="lab-hint">Windows only. Ran an older setup before? Run this one once more to add RDP. No admin rights needed, and no passwords are stored. To remove it, run the same command with -Uninstall at the end.</div>
     <div class="modal-actions"><button type="button" class="btn btn-primary" onclick="closeLabSetup()">Close</button></div>
   </div>
 </div>
@@ -2111,7 +2112,7 @@
     <div class="lab-maps" id="lab-maps" role="group" aria-label="Choose a lab map" style="display:none"></div>
     <div class="lab-note">Actions only work from a PC on the GulfIT network/VPN</div>
     <div class="lab-bar-btns">
-      <button type="button" class="lab-tb" onclick="openLabSetup()"><i data-lucide="terminal" class="btn-icon"></i>Set up SSH</button>
+      <button type="button" class="lab-tb" onclick="openLabSetup()"><i data-lucide="terminal" class="btn-icon"></i>Set up this PC</button>
       <button type="button" class="lab-tb" id="lab-add-btn" onclick="openLabForm()" style="display:none"><i data-lucide="plus" class="btn-icon"></i>Add device</button>
       <button type="button" class="lab-tb" id="lab-edit-toggle" onclick="toggleLabEdit()" aria-pressed="false" style="display:none"><i data-lucide="move" class="btn-icon"></i><span id="lab-edit-text">Edit mode</span></button>
     </div>

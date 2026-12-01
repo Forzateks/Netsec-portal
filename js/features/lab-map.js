@@ -1075,9 +1075,19 @@ function renderLabPanel() {
     rs.appendChild(ru.wrap);
     rs.appendChild(_labButton(btnCls(), 'monitor', 'Open RDP', function() {
       var u = _labReadUser(ru.input, LAB_RDP_USER_RE, false);
-      if (u !== null) labDownloadRdp(d, u);
+      if (u !== null) labOpenRdp(d, u);
     }));
-    rs.appendChild(_labEl('div', 'lab-hint', 'Downloads a small file. Open it to start Remote Desktop.'));
+    var direct = _labRdpDirect();
+    var rh = _labEl('div', 'lab-hint', direct ? 'Starts Remote Desktop. Nothing happened? ' : 'Downloads a file for you to open. ');
+    var rb = _labEl('button', 'lab-link-btn', direct ? 'Download the file instead' : 'Open it in one click');
+    rb.type = 'button';
+    rb.addEventListener('click', function() {
+      if (!direct) { openLabSetup(); return; }
+      var u = _labReadUser(ru.input, LAB_RDP_USER_RE, false);
+      if (u !== null) labDownloadRdp(d, u);
+    });
+    rh.appendChild(rb);
+    rs.appendChild(rh);
     panel.appendChild(rs);
   }
 
@@ -1097,7 +1107,7 @@ function renderLabPanel() {
         if (u) _labCopy(labSshCommand(d, u), 'SSH command');
       }));
       var h = _labEl('div', 'lab-hint', 'Nothing happened? ');
-      var b = _labEl('button', 'lab-link-btn', 'Set up SSH on this PC');
+      var b = _labEl('button', 'lab-link-btn', 'Set up this PC');
       b.type = 'button'; b.addEventListener('click', openLabSetup);
       h.appendChild(b);
       ss.appendChild(h);
@@ -1186,6 +1196,27 @@ function labDownloadRdp(d, user) {
   setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
   showToast('Downloaded ' + a.download + '. Open it to connect.');
 }
+// Once this PC has run the setup script, RDP starts straight away: no download
+// and no "unknown publisher" file warning. A browser cannot tell whether the
+// script was run, so the person says so (kept on this device only).
+function labRdpLink(d, user) {
+  var ip = _labIp(d);
+  if (!ip || (user && !LAB_RDP_USER_RE.test(user))) return '';
+  return 'netsecrdp://' + ip + (user ? '?user=' + encodeURIComponent(user) : '');
+}
+function _labRdpDirect() {
+  try { return localStorage.getItem('labRdpDirect') === '1'; } catch (e) { return false; }
+}
+function labSetRdpDirect(on) {
+  try { localStorage.setItem('labRdpDirect', on ? '1' : ''); } catch (e) { /* private window */ }
+  renderLabPanel();
+}
+function labOpenRdp(d, user) {
+  if (!_labRdpDirect()) { labDownloadRdp(d, user); return; }
+  var link = labRdpLink(d, user);
+  if (!link) { showToast('This device cannot be opened over RDP.', { type: 'error' }); return; }
+  _labNavigate(link);
+}
 function labOpenSsh(d, user) {
   var link = labSshLink(d, user);
   if (!link) { showToast('This device cannot be opened over SSH.', { type: 'error' }); return; }
@@ -1199,7 +1230,13 @@ function _labNavigate(link) {
 }
 
 // == SSH SETUP ==
-function openLabSetup()  { var m = document.getElementById('lab-setup-modal'); if (m) { m.classList.add('show'); renderIcons(); } }
+function openLabSetup()  {
+  var m = document.getElementById('lab-setup-modal');
+  if (!m) return;
+  var c = document.getElementById('lab-rdp-direct'); if (c) c.checked = _labRdpDirect();
+  m.classList.add('show');
+  renderIcons();
+}
 function closeLabSetup() { var m = document.getElementById('lab-setup-modal'); if (m) m.classList.remove('show'); }
 function copyLabSetupCmd() {
   var c = document.getElementById('lab-setup-cmd');
