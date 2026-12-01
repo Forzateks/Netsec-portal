@@ -4167,3 +4167,27 @@ details.lab-tcard[open] > summary { margin-bottom: 14px; }
 details.lab-tcard > summary:focus-visible { outline: 2px solid var(--teal); outline-offset: 4px; border-radius: 8px; }
 #screen-labmap details.lab-tcard .lab-tcard-title { font-size: 16px; }
 
+/* == v225: readable text at the size the map is actually shown ============= */
+.lab-node-name { font-size: 16px; fill: var(--nx-ink); }
+.lab-node-ip { font-size: 14.5px; fill: var(--nx-ink-2); }
+.lab-node-tags { font-size: 12.5px; fill: var(--muted); }
+.lab-port { font-size: 14px; }
+.lab-port-ip { font-size: 13px; fill: var(--nx-ink-2); }
+.lab-vbadge-text { font-size: 12.5px; fill: var(--nx-ink-2); }
+.lab-group-label { font-size: 15px; fill: var(--nx-ink-2); }
+.lab-simple .lab-node-name { font-size: 16.5px; }
+.lab-simple .lab-node-ip { font-size: 14.5px; }
+.lab-row-name { font-size: 14px; fill: var(--nx-ink); }
+.lab-showing .lab-node:not(.lab-on-route) text, .lab-searching .lab-node:not(.hit) text { fill: var(--nx-ink-muted); }
+.lab-showing .lab-linkset:not(.lab-on-route) text { fill: var(--nx-ink-muted); }
+/* The SD-WAN symbol holds still; it only pulses when a flow reaches it. */
+.lab-art-sdwan { --lab-alpha-a: 1; --lab-alpha-b: 1; --lab-pose-a: scale(1.14); --lab-pose-b: scale(1.05); }
+.lab-node .lab-art-sdwan .lab-art-act { animation: none; }
+/* Full screen: a slimmer player leaves more room, so the map is drawn larger. */
+body.lab-full .lab-player { padding: 8px 16px 0; }
+body.lab-full .lab-player .lab-flow-choice label { display: none; }
+body.lab-full #lab-flow-choice { font-size: 16px; }
+body.lab-full .lab-film-time { margin-top: 6px; }
+body.lab-full #screen-labmap .lab-caption-row { padding: 3px 0 5px; }
+body.lab-full .lab-board .lab-tools { padding-block: 6px; }
+

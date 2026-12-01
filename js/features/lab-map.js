@@ -415,7 +415,7 @@ function _labRoutes() {
   var links = [], sides = {}, plain = _labSimple();
   LAB_DEVICES.forEach(function(d){ links = links.concat(_labLinksFrom(d)); });
   function end(d, side, other, name, ip) {
-    var e = { d: d, side: side, off: 0, other: other, label: !plain && !!(name || ip), w: plain ? 0 : Math.max(name.length * 6.6, ip.length * 6.2) };
+    var e = { d: d, side: side, off: 0, other: other, label: !plain && !!(name || ip), w: plain ? 0 : Math.max(name.length * 8.1, ip.length * 7.3) };
     var k = d.id + side; (sides[k] = sides[k] || []).push(e);
     return e;
   }
@@ -433,7 +433,7 @@ function _labRoutes() {
     var list = sides[k], vert = /[TB]$/.test(k), room = (vert ? list[0].d.w : list[0].d.h) - 20;
     list.sort(function(m, n){ return vert ? m.other.x - n.other.x : m.other.y - n.other.y; });
     var lab = list.some(function(e){ return e.label || e.far; });
-    var step = list.length > 1 ? Math.min(vert ? (lab ? 112 : 30) : (lab ? 34 : 20), room / (list.length - 1)) : 0;
+    var step = list.length > 1 ? Math.min(vert ? (lab ? 136 : 30) : (lab ? 44 : 20), room / (list.length - 1)) : 0;
     list.forEach(function(e, i){ e.off = (i - (list.length - 1) / 2) * step; e.alone = list.length === 1; });
   });
   function pos(e) {
@@ -543,7 +543,9 @@ function renderLabMap() {
 }
 
 // == ZOOM + SCROLL ==
-function _labReadable() { return _labSimple() ? 0.5 : LAB_ZOOM_READABLE; }
+// Below this the text turns to mush, so the map scrolls instead. "Fit" still
+// shows everything on request.
+function _labReadable() { return _labSimple() ? 0.56 : LAB_ZOOM_READABLE; }
 function _labFitZoom() {
   var wrap = document.getElementById('lab-canvas');
   if (!wrap || !wrap.clientWidth) return 1;
@@ -583,7 +585,10 @@ function toggleLabFull(on) {
   var b = document.getElementById('lab-full-text');
   if (b) b.textContent = full ? 'Exit full screen' : 'Full screen';
   // A playing flow keeps its own framing; otherwise show the whole map.
-  if (_labLoaded && !(typeof _labFilm !== 'undefined' && _labFilm && _labFilm.state === 'playing')) labZoomFit();
+  if (_labLoaded && !(typeof _labFilm !== 'undefined' && _labFilm && _labFilm.state === 'playing')) {
+    _labAutoFit = true;
+    _labSetZoom(Math.max(_labReadable(), _labFitZoom()));
+  }
   else _labSyncScroll();
 }
 document.addEventListener('keydown', function(e) {
@@ -646,7 +651,7 @@ function _labWire() {
     lastW = window.innerWidth;
     clearTimeout(timer);
     timer = setTimeout(function(){
-      if (_labAutoFit && _labLoaded && wrap.clientWidth) { _labZoom = Math.max(document.body.classList.contains('lab-full') ? LAB_ZOOM_MIN : _labReadable(), _labFitZoom()); _labApplyZoom(); }
+      if (_labAutoFit && _labLoaded && wrap.clientWidth) { _labZoom = Math.max(_labReadable(), _labFitZoom()); _labApplyZoom(); }
     }, 150);
   });
 }
@@ -845,16 +850,18 @@ function _labDrawBackdrop() {
       if (!e[1] || !(e[2] || e[3])) return;
       var side = e[1].side, at = e[0], h = side === 'L' || side === 'R';
       var x = side === 'L' ? at.x - 8 : side === 'R' ? at.x + 8 : at.x + 9, anchor = side === 'L' ? 'end' : 'start';
-      var y1 = h ? at.y - 6 : side === 'B' ? at.y + 17 : at.y - (e[3] ? 22 : 9);
+      var y1 = h ? at.y - 7 : side === 'B' ? at.y + 19 : at.y - (e[3] ? 26 : 10);
       if (e[2]) g.appendChild(_labSvg('text', { class: 'lab-port', x: x, y: y1, 'text-anchor': anchor }, _labClip(e[2], 20)));
-      if (e[3]) g.appendChild(_labSvg('text', { class: 'lab-port lab-port-ip', x: x, y: h ? at.y + 14 : y1 + (e[2] ? 13 : 0), 'text-anchor': anchor }, _labClip(e[3], 24)));
+      if (e[3]) g.appendChild(_labSvg('text', { class: 'lab-port lab-port-ip', x: x, y: h ? at.y + 17 : y1 + (e[2] ? 15 : 0), 'text-anchor': anchor }, _labClip(e[3], 24)));
     });
     if (i.vlan && !i.virtual && (i.from || i.to)) {
-      var t = 'VLAN ' + i.vlan, w = t.length * 6.6 + 12;
+      var t = 'VLAN ' + i.vlan, w = t.length * 7.8 + 14;
       if (l.p && l.dir === 'h' && l.lane == null) l.mid.x += ((l.Q.x > l.P.x ? 1 : -1) * (l.p.w - l.q.w)) / 2;
-      var by = l.mid.y;
-      g.appendChild(_labSvg('rect', { class: 'lab-vbadge', x: l.mid.x - w / 2, y: by - 9, width: w, height: 18, rx: 9 }));
-      g.appendChild(_labSvg('text', { class: 'lab-vbadge-text', x: l.mid.x, y: by + 3.8, 'text-anchor': 'middle' }, t));
+      // Too short for the tag between two port names: hang it just below.
+      var tight = l.p && l.dir === 'h' && l.lane == null && !i.fromIp && !i.toIp && Math.abs(l.Q.x - l.P.x) < w + l.p.w + l.q.w + 30;
+      var by = l.mid.y + (tight ? 16 : 0);
+      g.appendChild(_labSvg('rect', { class: 'lab-vbadge', x: l.mid.x - w / 2, y: by - 11, width: w, height: 22, rx: 11 }));
+      g.appendChild(_labSvg('text', { class: 'lab-vbadge-text', x: l.mid.x, y: by + 4.6, 'text-anchor': 'middle' }, t));
     }
     gLinks.appendChild(g);
   });
@@ -877,14 +884,14 @@ function _labNode(d) {
     g.appendChild(art);
     var tags = protos.map(function(p){ return p.toUpperCase(); }).concat(_labVlansOf(d).map(function(v){ return 'VLAN ' + v; }));
     if (hv) tags.push('VM');
-    var lines = [];
-    if (ip) lines.push(['lab-node-ip', ip]); else if (d.role) lines.push(['lab-node-ip', _labClip(d.role, 26)]);
-    if (d.lan_ip) lines.push(['lab-node-ip', _labClip(d.lan_ip, 27)]);
-    if (tags.length) lines.push(['lab-node-tags', _labClip(tags.join('  \u00b7  '), 36)]);
+    // Long names take two lines rather than being cut off or shrunk.
+    var lines = _labWrapName(d.name, 17).map(function(n){ return ['lab-node-name', n]; });
+    if (ip) lines.push(['lab-node-ip', ip]); else if (d.role) lines.push(['lab-node-ip', _labClip(d.role, 23)]);
+    if (d.lan_ip) lines.push(['lab-node-ip', _labClip(d.lan_ip, 23)]);
+    if (tags.length) lines.push(['lab-node-tags', _labClip(tags.join(' \u00b7 '), 30)]);
     // Centre the block of text, however many lines the device has.
-    var step = 18, y0 = d.h / 2 - (lines.length * step) / 2 + 5;
-    g.appendChild(_labSvg('text', { class: 'lab-node-name', x: 72, y: y0 }, _labClip(d.name, 25)));
-    lines.forEach(function(l, n){ g.appendChild(_labSvg('text', { class: l[0], x: 72, y: y0 + step * (n + 1) }, l[1])); });
+    var step = lines.length > 4 ? 17 : 19, y0 = d.h / 2 - ((lines.length - 1) * step) / 2 + 5;
+    lines.forEach(function(l, n){ g.appendChild(_labSvg('text', { class: l[0], x: 72, y: y0 + step * n }, l[1])); });
     if (ip) {
       var dot = _labSvg('circle', { class: 'lab-dot', cx: 60, cy: 72, r: 5 });
       dot.appendChild(_labSvg('title', {}, 'Status unknown (not monitored)'));
@@ -923,7 +930,7 @@ function _labTile(g, d, ip, art) {
   art.setAttribute('transform', 'translate(' + (mid - 23) + ' 3) scale(.95)');
   g.appendChild(art);
   name.forEach(function(n, i){ g.appendChild(_labSvg('text', { class: 'lab-node-name', x: mid, y: y + i * 16, 'text-anchor': 'middle' }, n)); });
-  var line = ip || (name.length > 1 ? '' : _labClip(d.role, 24));
+  var line = ip || (name.length > 1 ? '' : _labClip(d.role, 20));
   if (line) g.appendChild(_labSvg('text', { class: 'lab-node-ip', x: mid, y: y + name.length * 16 + 2, 'text-anchor': 'middle' }, line));
 }
 

@@ -77,15 +77,17 @@ var labIconArt = (function() {
       working(face(dial, 'M-2-4v-7h-3l5-5 5 5H2v7z M4-2h7v-3l5 5-5 5V2H4z M2 4v7h3l-5 5-5-5h3V4z M-4 2h-7v3l-5-5 5-5v3h7z', 'graphite'));
       line(g, 'M10 32l4 1', 'blue', 2);
     },
+    // The team's own diagram symbol for an SD-WAN appliance.
     sdwan: function(g) {
-      foot(g, 24, 40.5, 19);
-      line(g, 'M11 24L7 5m30 19 4-19', 'graphite', 3.5);
-      line(g, 'M7 6l1 5m33-5-1 5', 'alloy', 1.4);
-      face(g, 'M3 29l7-11h28l7 11-3 9H6z', 'fascia', 'graphite');
-      face(g, 'M3 29l7-11h28l7 11-8 3H11z', 'metal', 'slate');
-      line(g, 'M15 21l-2 4m7-4-2 4m7-4-2 4m7-4-2 4', 'slate', 1.5);
-      face(g, 'M10 33h9v4h-9zm19 0h9v4h-9z', 'carbon', 'alloy');
-      working(line(g, 'M12 34.5h5m14 0h5', 'blue', 2.4));
+      var flat = function(x, y, w, h, fill, stroke) {
+        var r = _labSvg('rect', {x: x, y: y, width: w, height: h, fill: fill});
+        if (stroke) { r.setAttribute('stroke', stroke); r.setAttribute('stroke-width', '1.1'); }
+        g.appendChild(r);
+      };
+      flat(5, 10, 42, 32, 'var(--lab-art-shadow)');
+      flat(3, 8, 42, 32, '#fff', '#26282a');
+      var tri = _labSvg('path', {d: 'M24 13.5 35.5 33h-23z', fill: '#ed7d31', stroke: '#26282a', 'stroke-width': '.8'});
+      g.appendChild(working(tri));
     },
     switch: function(g) {
       foot(g, 24, 34.5, 21);

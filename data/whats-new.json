@@ -422,6 +422,16 @@
       "link_text": "Open My Sessions"
     },
     {
+      "id": "v225-lab-map-sharp",
+      "version": "v225",
+      "released_at": "2026-12-01T11:24:05Z",
+      "category": "fixed",
+      "title": "Lab Map: sharper, easier to read",
+      "body": "Names, addresses and port labels on the Lab Map are larger and darker, and the map no longer shrinks to a size where text looks blurry. SD-WAN appliances now use the team's usual symbol. Press Fit whenever you want to see everything at once.",
+      "link": "lab-map",
+      "link_text": "Open Lab Map"
+    },
+    {
       "id": "v224-lab-map-simple",
       "version": "v224",
       "released_at": "2026-12-01T08:30:14Z",
