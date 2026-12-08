@@ -693,7 +693,11 @@ function _labApplySearch() {
   if (!svg) return;
   var byVlan = _labVlan != null;
   var byMgmt = _labLayer === 'mgmt', mg = {};
-  if (byMgmt) LAB_DEVICES.forEach(function(d){ _labLinksFrom(d).forEach(function(l){ if (l.info.mgmt) { mg[l.a.id] = 1; mg[l.b.id] = 1; } }); });
+  if (byMgmt) LAB_DEVICES.forEach(function(d){
+    if (d.lan_ip && _labIp(d)) mg[d.id] = 1;   // its main address is a management one
+    _labLinksFrom(d).forEach(function(l){ if (l.info.mgmt) { mg[l.a.id] = 1; mg[l.b.id] = 1; } });
+  });
+  svg.classList.toggle('lab-onlymgmt', byMgmt);
   svg.classList.toggle('lab-searching', !!_labQuery || byVlan || byMgmt);
   svg.classList.toggle('lab-nomgmt', _labLayer === 'data');
   svg.querySelectorAll('.lab-node').forEach(function(g) {
@@ -701,6 +705,7 @@ function _labApplySearch() {
     var hit = !!d && (!!_labQuery || byVlan || byMgmt) && (!_labQuery || _labMatches(d, _labQuery)) && (!byVlan || _labVlansOf(d).indexOf(_labVlan) !== -1) && (!byMgmt || !!mg[d.id]);
     if (hit) n++;
     g.classList.toggle('hit', hit);
+    if (d && g.querySelector('.lab-addr-mgmt')) _labStackLines(g, d.h);
   });
   svg.querySelectorAll('.lab-linkset').forEach(function(l) {
     l.classList.toggle('hit', !_labQuery && (byMgmt ? l.classList.contains('mgmt') : byVlan && Number(l.getAttribute('data-vlan')) === _labVlan));
@@ -886,12 +891,12 @@ function _labNode(d) {
     if (hv) tags.push('VM');
     // Long names take two lines rather than being cut off or shrunk.
     var lines = _labWrapName(d.name, 17).map(function(n){ return ['lab-node-name', n]; });
-    if (ip) lines.push(['lab-node-ip', ip]); else if (d.role) lines.push(['lab-node-ip', _labClip(d.role, 23)]);
-    if (d.lan_ip) lines.push(['lab-node-ip', _labClip(d.lan_ip, 23)]);
+    // A device with its own LAN address keeps its main address for management.
+    if (ip) lines.push(d.lan_ip ? ['lab-node-ip lab-addr-mgmt', 'MGMT ' + ip] : ['lab-node-ip', ip]); else if (d.role) lines.push(['lab-node-ip', _labClip(d.role, 23)]);
+    if (d.lan_ip) lines.push(['lab-node-ip lab-addr-lan', _labClip(d.lan_ip, 23)]);
     if (tags.length) lines.push(['lab-node-tags', _labClip(tags.join(' \u00b7 '), 30)]);
-    // Centre the block of text, however many lines the device has.
-    var step = lines.length > 4 ? 17 : 19, y0 = d.h / 2 - ((lines.length - 1) * step) / 2 + 5;
-    lines.forEach(function(l, n){ g.appendChild(_labSvg('text', { class: l[0], x: 72, y: y0 + step * n }, l[1])); });
+    lines.forEach(function(l){ g.appendChild(_labSvg('text', { class: l[0] + ' lab-line', x: 72 }, l[1])); });
+    _labStackLines(g, d.h);
     if (ip) {
       var dot = _labSvg('circle', { class: 'lab-dot', cx: 60, cy: 72, r: 5 });
       dot.appendChild(_labSvg('title', {}, 'Status unknown (not monitored)'));
@@ -904,6 +909,14 @@ function _labNode(d) {
   g.addEventListener('click', function(){ if (!g._labDragged) selectLabDevice(d.id); g._labDragged = false; });
   g.addEventListener('pointerdown', function(e){ if (_labEditMode && _labCanEdit() && e.button === 0) _labStartDrag(e, g, d); });
   return g;
+}
+
+// Centre the block of text, leaving out any line the current view hides.
+function _labStackLines(g, h) {
+  var hide = _labLayer === 'data' ? 'lab-addr-mgmt' : _labLayer === 'mgmt' ? 'lab-addr-lan' : '';
+  var lines = Array.prototype.filter.call(g.querySelectorAll('.lab-line'), function(t){ return !(hide && t.classList.contains(hide)); });
+  var step = lines.length > 4 ? 17 : 19, y0 = h / 2 - ((lines.length - 1) * step) / 2 + 5;
+  lines.forEach(function(t, n){ t.setAttribute('y', y0 + step * n); });
 }
 
 // Two balanced lines, broken at a space or dash.
@@ -1062,7 +1075,7 @@ function renderLabPanel() {
     row.appendChild(_labEl('span', 'lab-ip-val', ip));
     row.appendChild(_labButton('lab-link-btn', null, 'Copy IP', function(){ _labCopy(ip, 'IP address'); }));
     panel.appendChild(row);
-    if (d.lan_ip) panel.appendChild(_labEl('div', 'lab-panel-role', d.lan_ip));
+    if (d.lan_ip) panel.appendChild(_labEl('div', 'lab-panel-role', 'Management address above. Data: ' + d.lan_ip));
     var st = _labEl('div', 'lab-status');
     st.appendChild(_labEl('span', 'lab-status-dot'));
     st.appendChild(document.createTextNode('Status unknown (not monitored)'));
@@ -1077,6 +1090,9 @@ function renderLabPanel() {
       var u = _labReadUser(ru.input, LAB_RDP_USER_RE, false);
       if (u !== null) labOpenRdp(d, u);
     }));
+    // No file at all, for PCs where Windows blocks downloaded .rdp files.
+    rs.appendChild(_labButton('btn btn-block lab-btn-2', 'copy', 'Copy RDP command', function(){ _labCopy('mstsc /v:' + ip, 'RDP command'); }));
+    rs.appendChild(_labEl('div', 'lab-hint', 'File blocked? Copy the command, press Windows + R, paste it and press Enter.'));
     var direct = _labRdpDirect();
     var rh = _labEl('div', 'lab-hint', direct ? 'Starts Remote Desktop. Nothing happened? ' : 'Downloads a file for you to open. ');
     var rb = _labEl('button', 'lab-link-btn', direct ? 'Download the file instead' : 'Open it in one click');
@@ -1227,6 +1243,72 @@ function _labNavigate(link) {
   var a = document.createElement('a');
   a.href = link;
   document.body.appendChild(a); a.click(); a.remove();
+}
+
+// == EXPORT ==
+// Draws the whole map, in the view on screen, into a JPEG on this device.
+// Nothing is sent anywhere.
+var LAB_EXPORT_STYLES = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray', 'stroke-linecap', 'stroke-linejoin', 'opacity', 'visibility', 'font-size', 'font-weight', 'letter-spacing', 'text-anchor', 'paint-order', 'stop-color', 'stop-opacity', 'filter', 'vector-effect'];
+var LAB_EXPORT_FONT = "Inter, 'Segoe UI', Helvetica, Arial, sans-serif";
+
+// A copy that carries its own styles: a picture cannot see the app's CSS.
+function _labSnapshotSvg(svg) {
+  var copy = svg.cloneNode(true);
+  var from = svg.querySelectorAll('*'), to = copy.querySelectorAll('*'), drop = [];
+  for (var i = 0; i < from.length; i++) {
+    var cs = getComputedStyle(from[i]);
+    if (cs.display === 'none' && !from[i].closest('defs')) { drop.push(to[i]); continue; }
+    var css = LAB_EXPORT_STYLES.map(function(p){ return p + ':' + cs.getPropertyValue(p); });
+    css.push('font-family:' + LAB_EXPORT_FONT);
+    if (cs.transform && cs.transform !== 'none') css.push('transform:' + cs.transform, 'transform-origin:' + cs.transformOrigin, 'transform-box:' + cs.getPropertyValue('transform-box'));
+    to[i].setAttribute('style', css.join(';'));
+  }
+  drop.concat(Array.prototype.slice.call(copy.querySelectorAll('.lab-film-layer, .lab-wave, title'))).forEach(function(e){ e.remove(); });
+  return copy;
+}
+function labExportJpeg() {
+  if (!document.getElementById('lab-svg') || !LAB_DEVICES.length) { showToast('There is no map to export yet.', { type: 'error' }); return; }
+  if (typeof labMotionStop === 'function') labMotionStop();
+  // Wait for the stopped animation and its fades to settle.
+  setTimeout(_labDrawJpeg, 350);
+}
+function _labDrawJpeg() {
+  var svg = document.getElementById('lab-svg');
+  if (!svg) return;
+  function fail() { showToast('Could not create the picture. Try again.', { type: 'error' }); }
+  var map = _labMapName || 'Lab Map', ext = _labExtent(), now = new Date();
+  var day = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
+  var view = _labVlan != null ? 'VLAN ' + _labVlan : _labLayer === 'data' ? 'Data' : _labLayer === 'mgmt' ? 'Management' : 'Everything';
+  var scale = Math.min(2, 7000 / ext.w, 7000 / ext.h), w = Math.round(ext.w * scale), h = Math.round(ext.h * scale);
+  var head = Math.round(92 * scale), foot = Math.round(44 * scale);
+  var pic = _labSnapshotSvg(svg);
+  pic.removeAttribute('style');
+  pic.setAttribute('viewBox', '0 0 ' + ext.w + ' ' + ext.h);
+  pic.setAttribute('width', w); pic.setAttribute('height', h);
+  var img = new Image();
+  img.onerror = fail;
+  img.onload = function() {
+    var c = document.createElement('canvas'), x = c.getContext('2d');
+    c.width = w; c.height = h + head + foot;
+    if (!x) return fail();
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(img, 0, head, w, h);
+    x.fillStyle = '#0d0d0d'; x.font = '700 ' + 30 * scale + 'px ' + LAB_EXPORT_FONT;
+    x.fillText(map, 40 * scale, 46 * scale);
+    x.fillStyle = '#615d59'; x.font = '400 ' + 16 * scale + 'px ' + LAB_EXPORT_FONT;
+    x.fillText(view + ' view  \u00b7  ' + (_labSimple() ? 'Simple' : 'Details') + '  \u00b7  ' + fmtDate(day), 40 * scale, 74 * scale);
+    x.fillText('GulfIT internal. Contains lab network details, so share with care.', 40 * scale, head + h + 26 * scale);
+    c.toBlob(function(blob) {
+      if (!blob) return fail();
+      var a = document.createElement('a'), url = URL.createObjectURL(blob);
+      a.href = url;
+      a.download = map.replace(/[^A-Za-z0-9 _-]/g, '').trim() + ' - ' + view + ' - ' + day + '.jpg';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+      showToast('Saved ' + a.download);
+    }, 'image/jpeg', 0.92);
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(pic));
 }
 
 // == SSH SETUP ==

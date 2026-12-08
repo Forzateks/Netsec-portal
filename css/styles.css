@@ -4191,3 +4191,7 @@ body.lab-full .lab-film-time { margin-top: 6px; }
 body.lab-full #screen-labmap .lab-caption-row { padding: 3px 0 5px; }
 body.lab-full .lab-board .lab-tools { padding-block: 6px; }
 
+/* == v227: Data and Management each show only their own side =============== */
+#lab-svg.lab-nomgmt .lab-addr-mgmt,
+#lab-svg.lab-onlymgmt .lab-addr-lan,
+#lab-svg.lab-onlymgmt .lab-linkset:not(.mgmt) { display: none; }
