@@ -4005,9 +4005,6 @@ body.lab-full .lab-board .lab-canvas { flex: 1 1 0; height: auto; min-height: 0;
 .lab-trace { stroke-width: 2.3; opacity: .42; }
 .lab-film-layer .lab-core { stroke: var(--color-on-primary); }
 .lab-stream { stroke-width: 2.5; opacity: .25; }
-.lab-idle-halo { stroke-width: 10; opacity: .12; }
-.lab-idle-head { stroke-width: 4; opacity: .58; }
-.lab-breath { opacity: 0; fill: var(--nx-primary); pointer-events: none; }
 .lab-arrival { opacity: 0; fill: none; stroke: var(--nx-primary); stroke-width: 3; transform-box: fill-box; transform-origin: center; }
 .lab-visited .lab-icon-tile { fill: color-mix(in srgb, var(--nx-primary) 14%, var(--nx-surface)); }
 .lab-visited .lab-glyph { stroke: var(--nx-primary); }
@@ -4039,7 +4036,7 @@ body.lab-full .lab-board .lab-canvas { flex: 1 1 0; height: auto; min-height: 0;
 /* == v222: the app-wide `*{transition:transform .15s, opacity .15s}` rule must not
    touch anything lab-motion.js positions frame by frame, or it lags and shakes. == */
 .lab-camera-stage, .lab-film-layer, .lab-film-layer *, .lab-wave, .lab-wave *,
-.lab-arrival, .lab-breath, .lab-fill { transition: none; }
+.lab-arrival, .lab-fill { transition: none; }
 
 /* == v222: management cabling is red, in every state ======================= */
 .lab-linkset.mgmt .lab-link { stroke: var(--danger); }

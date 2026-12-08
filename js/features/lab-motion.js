@@ -27,8 +27,8 @@ function labMotionAttach() {
       canvas: _labById('lab-canvas'), media: matchMedia('(prefers-reduced-motion: reduce)'),
       rows: [], flows: [], index: 0, step: 0, elapsed: 0, state: 'idle',
       rate: 1, seq: -1, ticket: 0, active: false, tour: false, moved: false,
-      frame: 0, timer: 0, introTimer: 0, clock: null, entered: false, packets: [], lights: [], streams: new Map(), breaths: new Set(),
-      senders: new Map(), rings: new Map(), idleFrame: 0, streamTime: 0, phase: 'hop', view: null
+      frame: 0, timer: 0, introTimer: 0, clock: null, entered: false, packets: [], streams: new Map(),
+      senders: new Map(), rings: new Map(), streamTime: 0, phase: 'hop', view: null
     };
     s.actions = {};
     player.querySelectorAll('[data-lab-action]').forEach(function(b) {
@@ -57,9 +57,6 @@ function labMotionAttach() {
     s.media.addEventListener('change', _labPreference, opts);
     s.player.addEventListener('keydown', _labSpace, opts);
     s.canvas.addEventListener('keydown', _labSpace, opts);
-    s.hover = s.player.matches(':hover');
-    s.player.addEventListener('pointerenter', function() { s.hover = true; _labAmbient(s); }, opts);
-    s.player.addEventListener('pointerleave', function() { s.hover = false; _labAmbient(s); }, opts);
   }
   var svg = _labById('lab-svg');
   if (!svg) return;
@@ -72,7 +69,6 @@ function labMotionAttach() {
     if (!s.entered && !_labBlocked() && !s.media.matches) _labEntrance(s);
     s.entered = true;
   }
-  _labAmbient(s);
   if (s.seq !== _labLoadSeq) _labLoadFlows(s);
   _labControls(s);
 }
@@ -159,70 +155,15 @@ function _labEntrance(s) {
     wave.style.animationDelay = (970 + 200 * level) + 'ms';
   });
   s.svg.classList.add('lab-composing');
-  s.introTimer = setTimeout(function() { _labEndEntrance(s); _labAmbient(s); }, 1570);
-  _labAmbient(s);
+  s.introTimer = setTimeout(function() { _labEndEntrance(s); }, 1570);
   _labInputScope(s);
   document.addEventListener('pointermove', _labUserInput, {once: true, passive: true, signal: s.inputs.signal});
-}
-
-function _labAmbient(s) {
-  var allowed = s.active && s.layer && s.traffic && s.traffic.length && !s.hover &&
-    !s.introTimer && !_labBlocked() && !s.media.matches && s.state === 'idle';
-  if (allowed) {
-    if (!s.idleFrame) {
-      s.nextLight = performance.now() + 380;
-      s.idleFrame = requestAnimationFrame(_labIdleTick);
-    }
-  } else _labClearAmbient(s);
-}
-
-function _labClearAmbient(s) {
-  cancelAnimationFrame(s.idleFrame);
-  s.idleFrame = 0;
-  s.lights.forEach(function(light) { light.group.remove(); });
-  s.lights = [];
-  s.breaths.forEach(function(animation) { animation.cancel(); });
-  s.breaths.clear();
-}
-
-function _labIdleTick(now) {
-  var s = _labFilm;
-  if (!s || !s.active) return;
-  if (now >= s.nextLight && s.lights.length < 5) {
-    var edge = s.traffic[Math.floor(Math.random() * s.traffic.length)];
-    var group = _labSvg('g', {class: 'lab-idle-light'});
-    s.layer.appendChild(group);
-    var gap = edge.length * LAB_ZOOM_MAX + 80;
-    s.lights.push({group: group, edge: edge, reverse: Math.random() < .5, start: now,
-      duration: _labClamp(edge.length * _labZoom * 9, 1900, 4200),
-      halo: _labStroke(group, edge.d, 'lab-idle-halo', 9, gap),
-      head: _labStroke(group, edge.d, 'lab-idle-head', 3, gap)});
-    s.nextLight = now + 520 + Math.random() * 320;
-  }
-  for (var i = s.lights.length - 1; i >= 0; i--) {
-    var p = s.lights[i], t = _labClamp((now - p.start) / p.duration, 0, 1);
-    var travel = _labEase(t);
-    var distance = p.edge.length * _labZoom * (p.reverse ? 1 - travel : travel);
-    p.halo.style.strokeDashoffset = -distance + 4.5;
-    p.head.style.strokeDashoffset = -distance + 1.5;
-    p.group.style.opacity = Math.min(1, t * 8, (1 - t) * 8);
-    if (t === 1) {
-      p.group.remove();
-      s.lights.splice(i, 1);
-      var tile = s.nodes.get(p.reverse ? p.edge.a : p.edge.b).querySelector('.lab-breath');
-      var breath = tile.animate([{opacity: 0}, {opacity: .13, offset: .3}, {opacity: 0}],
-        {duration: 720, easing: 'ease-in-out'});
-      s.breaths.add(breath);
-      breath.onfinish = function(event) { s.breaths.delete(event.target); };
-    }
-  }
-  s.idleFrame = requestAnimationFrame(_labIdleTick);
 }
 
 function _labUserInput(e) {
   var s = _labFilm;
   if (!s) return;
-  if (s.introTimer) { _labEndEntrance(s); _labAmbient(s); }
+  if (s.introTimer) _labEndEntrance(s);
   if (s.state !== 'idle' && (e.type === 'wheel' || !s.player.contains(e.target)) && !_labSpaceTarget(s, e)) _labManualCamera();
 }
 
@@ -242,7 +183,7 @@ function _labInputScope(s) {
   window.addEventListener('resize', _labManualCamera, capture);
   s.canvas.addEventListener('scroll', function() {
     if (!s.introTimer && s.state !== 'idle' && s.canvas.scrollLeft === s.scrollX && s.canvas.scrollTop === s.scrollY) return;
-    if (s.introTimer) { _labEndEntrance(s); _labAmbient(s); }
+    if (s.introTimer) _labEndEntrance(s);
     _labManualCamera();
   }, {signal: s.inputs.signal, passive: true});
 }
@@ -266,7 +207,6 @@ function _labPreference() {
     s.phase = 'hop';
     _labShowStep(s);
   }
-  _labAmbient(s);
   _labControls(s);
   _labSchedule(s);
 }
@@ -301,7 +241,7 @@ function labMotionReset() {
 }
 
 function _labForgetDrawing(s) {
-  s.svg = s.stage = s.layer = s.edges = s.nodes = s.traffic = s.cables = null;
+  s.svg = s.stage = s.layer = s.edges = s.nodes = s.cables = null;
   s.flows = [];
 }
 
@@ -309,7 +249,7 @@ function labMotionFilter() {
   var s = _labFilm;
   if (!s || !s.active) return;
   if (_labBlocked()) labMotionStop();
-  else { _labAmbient(s); _labControls(s); }
+  else _labControls(s);
 }
 
 function labMotionStop() {
@@ -327,7 +267,6 @@ function _labStop(s, keepView) {
   s.tour = s.moved = false;
   s.step = s.elapsed = 0;
   _labClearStage(s);
-  _labAmbient(s);
   _labControls(s);
 }
 
@@ -338,7 +277,6 @@ function _labClearStage(s) {
       g.classList.remove('lab-on-route', 'lab-used', 'lab-received', 'lab-visited');
     });
   }
-  _labClearAmbient(s);
   s.streams.clear();
   s.senders.forEach(function(tile) { tile.style.removeProperty('transform'); });
   s.senders.clear();
@@ -371,9 +309,6 @@ function _labBindDrawing(s) {
   svg.querySelectorAll('.lab-node').forEach(function(g) {
     s.nodes.set(g.dataset.id, g);
     if (!g.querySelector('.lab-arrival')) {
-      var tile = g.querySelector('.lab-icon-tile') || g.querySelector('.lab-node-box'), breath = tile.cloneNode(false);
-      breath.setAttribute('class', 'lab-breath');
-      tile.after(breath);
       g.appendChild(_labSvg('rect', {class: 'lab-arrival', x: -3, y: -3, rx: 20,
         width: _labFind(Number(g.dataset.id)).w + 6, height: _labFind(Number(g.dataset.id)).h + 6, 'aria-hidden': 'true', 'pointer-events': 'none'}));
     }
@@ -430,10 +365,6 @@ function _labCompile(s) {
     var steps = beats.filter(Boolean).map(function(beat) { return Array.from(beat); });
     if (steps.length) s.flows.push({row: row, steps: steps, ids: ids, edges: edges});
   });
-  s.traffic = s.cables.filter(function(e) { return !e.info.mgmt && !e.g.classList.contains('inhost'); });
-  s.flows.forEach(function(flow) {
-    flow.edges.forEach(function(e) { if (!e.info.mgmt && !e.g.classList.contains('inhost')) s.traffic.push(e, e); });
-  });
   var match = previous ? s.flows.findIndex(function(f) { return f.row === previous.row; }) : -1;
   s.index = match >= 0 ? match : _labClamp(s.index, 0, Math.max(0, s.flows.length - 1));
   if (s.state !== 'idle' && (match < 0 || _labBlocked())) _labStop(s, false);
@@ -452,7 +383,6 @@ function _labCompile(s) {
 function _labDisplay(s) {
   if (s.state !== 'idle') _labShowStep(s);
   _labControls(s);
-  _labAmbient(s);
 }
 
 function _labEndpoint(device, port, address) {

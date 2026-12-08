@@ -2,6 +2,16 @@
   "_comment": "To add a new tip: append a new object to items. Use a unique id (tip-016, tip-017...). category is 'new' | 'tip' | 'app' | 'fixed'. body should be 2-3 sentences max. link is one of the keys in WHATS_NEW_ROUTES inside dashboard.js (currently: customer-summary, engagement-summary, employee-summary, team-skills, team, leave, certificates, knowledge-base, my-sessions, approvals, log-session) — leave null to render no link button. Push the file to deploy; existing users see new items in their next shuffle (the JS detects items added since the last shuffle and reshuffles). Tips older than 3-4 months that were category 'new' should be edited down to 'tip' so the badge accurately reflects 'recently shipped'. v121 NEW FIELD: 'version' (e.g. 'v121') opts an item into the update-pill 'what's new' modal — items WITHOUT this field stay dashboard-tips-only. Every ship from v121 onward should append a versioned entry summarising what changed. v180 NEW FIELD: 'released_at' (ISO 8601 UTC, e.g. '2026-09-14T12:00:00Z') is REQUIRED on every versioned entry from v180 on. The forced-update lock in init.js starts its 24-hour clock from the earliest released_at a client has missed; an entry without one falls back to when each device first noticed, which delays the lock. Set it to the time you push.",
   "items": [
     {
+      "id": "v228-lab-map-calm",
+      "version": "v228",
+      "released_at": "2026-12-08T12:54:55Z",
+      "category": "improved",
+      "title": "Lab Map: no more drifting dots",
+      "body": "The blue dots that moved along the lines by themselves are gone. The map now stays still until you press Play to watch a traffic flow.",
+      "link": "lab-map",
+      "link_text": "Open Lab Map"
+    },
+    {
       "id": "v227-lab-map-export",
       "version": "v227",
       "released_at": "2026-12-08T12:25:31Z",
