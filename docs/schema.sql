@@ -1537,3 +1537,41 @@ ALTER TABLE public.lab_flows ADD CONSTRAINT lab_flows_map_name_key UNIQUE (map, 
 COMMIT;
 
 -- End of schema. Apply the data dump next (netsec-backup-<DATE>.sql).
+
+-- == 2026-12-08: team-only access (migration lock_down_public_tables_to_team) ==
+-- Leftover repair tables: RLS on, no API access.
+ALTER TABLE public._cleanup_v109_backup          ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public._v176_landmark_date_repair    ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public._v176_landmark_dupes_removed  ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public._cleanup_v109_backup, public._v176_landmark_date_repair, public._v176_landmark_dupes_removed FROM anon, authenticated;
+
+-- Every other public table carries this restrictive policy, so a signed-in
+-- account that is not in user_profiles gets nothing. Add it to NEW tables too:
+--   CREATE POLICY netsec_team_only ON public.<table> AS RESTRICTIVE FOR ALL TO authenticated
+--     USING ((SELECT public.current_employee_name()) IS NOT NULL)
+--     WITH CHECK ((SELECT public.current_employee_name()) IS NOT NULL);
+DO $$
+DECLARE t text;
+BEGIN
+  FOR t IN SELECT c.relname FROM pg_class c
+            WHERE c.relnamespace = 'public'::regnamespace AND c.relkind IN ('r','p') AND c.relname NOT LIKE '\_%'
+  LOOP
+    EXECUTE format('DROP POLICY IF EXISTS netsec_team_only ON public.%I', t);
+    EXECUTE format('CREATE POLICY netsec_team_only ON public.%I AS RESTRICTIVE FOR ALL TO authenticated USING ((SELECT public.current_employee_name()) IS NOT NULL) WITH CHECK ((SELECT public.current_employee_name()) IS NOT NULL)', t);
+  END LOOP;
+END $$;
+
+DROP POLICY IF EXISTS netsec_team_only_certificates ON storage.objects;
+CREATE POLICY netsec_team_only_certificates ON storage.objects AS RESTRICTIVE FOR ALL TO authenticated
+  USING (bucket_id <> 'certificates' OR (SELECT public.current_employee_name()) IS NOT NULL)
+  WITH CHECK (bucket_id <> 'certificates' OR (SELECT public.current_employee_name()) IS NOT NULL);
+
+ALTER FUNCTION public.current_employee_name()                  SET search_path = public, pg_temp;
+ALTER FUNCTION public.is_manager_user()                        SET search_path = public, pg_temp;
+ALTER FUNCTION public.enforce_engagement_employee_edit_perms() SET search_path = public, pg_temp;
+ALTER FUNCTION public.tasks_enforce_approval_flow()            SET search_path = public, pg_temp;
+ALTER FUNCTION public._employee_skills_touch_updated_at()      SET search_path = public, pg_temp;
+ALTER FUNCTION public._team_members_touch_updated_at()         SET search_path = public, pg_temp;
+ALTER FUNCTION public._tasks_touch_updated_at()                SET search_path = public, pg_temp;
+REVOKE EXECUTE ON FUNCTION public.enforce_engagement_employee_edit_perms(), public.tasks_enforce_approval_flow(),
+  public._learning_entries_touch(), public._learning_entries_due_guard() FROM public, anon, authenticated;

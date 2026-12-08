@@ -603,3 +603,10 @@ Before asking to add/modify anything in Supabase:
 1. Check the table list above — the column may already exist
 2. If a new table is needed, confirm the SQL is not already in this file
 3. SQL to run will be provided in a code block — paste into **Supabase dashboard → SQL Editor**
+
+## Team-only access (2026-12-08)
+
+Every public table has a restrictive policy, `netsec_team_only`: the signed-in
+account must have a row in `user_profiles`. **Any new table needs both RLS and
+this policy** (SQL at the end of `docs/schema.sql`). Never leave a one-off backup
+or repair table in `public` without row security.
