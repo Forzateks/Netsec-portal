@@ -2,6 +2,16 @@
   "_comment": "To add a new tip: append a new object to items. Use a unique id (tip-016, tip-017...). category is 'new' | 'tip' | 'app' | 'fixed'. body should be 2-3 sentences max. link is one of the keys in WHATS_NEW_ROUTES inside dashboard.js (currently: customer-summary, engagement-summary, employee-summary, team-skills, team, leave, certificates, knowledge-base, my-sessions, approvals, log-session) — leave null to render no link button. Push the file to deploy; existing users see new items in their next shuffle (the JS detects items added since the last shuffle and reshuffles). Tips older than 3-4 months that were category 'new' should be edited down to 'tip' so the badge accurately reflects 'recently shipped'. v121 NEW FIELD: 'version' (e.g. 'v121') opts an item into the update-pill 'what's new' modal — items WITHOUT this field stay dashboard-tips-only. Every ship from v121 onward should append a versioned entry summarising what changed. v180 NEW FIELD: 'released_at' (ISO 8601 UTC, e.g. '2026-09-14T12:00:00Z') is REQUIRED on every versioned entry from v180 on. The forced-update lock in init.js starts its 24-hour clock from the earliest released_at a client has missed; an entry without one falls back to when each device first noticed, which delays the lock. Set it to the time you push.",
   "items": [
     {
+      "id": "v230-lab-map-export-firefox",
+      "version": "v230",
+      "released_at": "2026-12-08T17:37:51Z",
+      "category": "fixed",
+      "title": "Lab Map export in Firefox",
+      "body": "If your browser will not make a JPEG, which could show up as a solid green picture in Firefox, Export JPEG now saves the map as an SVG picture instead. Chrome and Edge save a JPEG as before.",
+      "link": "lab-map",
+      "link_text": "Open Lab Map"
+    },
+    {
       "id": "v229-lab-map-export-fix",
       "version": "v229",
       "released_at": "2026-12-08T13:14:24Z",

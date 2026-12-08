@@ -1272,63 +1272,100 @@ function labExportJpeg() {
   // Wait for the stopped animation and its fades to settle.
   setTimeout(function(){ _labDrawJpeg(4096); }, 350);
 }
-// Some graphics cards turn a very large picture into a solid colour (seen as
-// all green), so read the file back and make sure its white margin is white.
+// Privacy protection (seen in Firefox) can stop a page reading back its own
+// drawing and hand over a solid colour instead. Draw red and white and look.
+function _labCanvasReadable() {
+  try {
+    var c = document.createElement('canvas'); c.width = 8; c.height = 4;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.fillStyle = '#ffffff'; x.fillRect(0, 0, 8, 4);
+    x.fillStyle = '#ff0000'; x.fillRect(0, 0, 4, 4);
+    var a = x.getImageData(1, 1, 1, 1).data, b = x.getImageData(6, 1, 1, 1).data;
+    return a[0] > 225 && a[1] < 30 && a[2] < 30 && b[0] > 225 && b[1] > 225 && b[2] > 225;
+  } catch (e) { return false; }
+}
+// Read the finished file back: its white margin must be white, not the solid
+// green some graphics cards produce.
 function _labCheckJpeg(blob, done) {
   var url = URL.createObjectURL(blob), im = new Image();
   function end(ok) { URL.revokeObjectURL(url); done(ok); }
   im.onerror = function(){ end(false); };
   im.onload = function() {
-    var c = document.createElement('canvas'); c.width = c.height = 4;
-    var x = c.getContext('2d', { willReadFrequently: true });
-    x.drawImage(im, 0, 0, 4, 4, 0, 0, 4, 4);
-    var p = x.getImageData(0, 0, 1, 1).data;
-    end(p[0] > 225 && p[1] > 225 && p[2] > 225);
+    try {
+      var c = document.createElement('canvas'); c.width = c.height = 4;
+      var x = c.getContext('2d', { willReadFrequently: true });
+      x.drawImage(im, 0, 0, 4, 4, 0, 0, 4, 4);
+      var p = x.getImageData(0, 0, 1, 1).data;
+      end(p[0] > 225 && p[1] > 225 && p[2] > 225);
+    } catch (e) { end(false); }
   };
   im.src = url;
+}
+function _labSaveFile(blob, name) {
+  var a = document.createElement('a'), url = URL.createObjectURL(blob);
+  a.href = url; a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+}
+// The same picture as a drawing file. No canvas is involved, so nothing can
+// block it.
+function _labSaveSvg(job) {
+  var ext = job.ext, w = Math.round(ext.w), h = Math.round(ext.h) + 136;
+  var out = _labSvg('svg', { width: w, height: h, viewBox: '0 0 ' + w + ' ' + h, 'font-family': LAB_EXPORT_FONT });
+  out.appendChild(_labSvg('rect', { width: w, height: h, fill: '#ffffff' }));
+  job.pic.setAttribute('x', 0); job.pic.setAttribute('y', 92);
+  job.pic.setAttribute('width', ext.w); job.pic.setAttribute('height', ext.h);
+  out.appendChild(job.pic);
+  out.appendChild(_labSvg('text', { x: 40, y: 46, 'font-size': 30, 'font-weight': 700, fill: '#0d0d0d' }, job.title));
+  out.appendChild(_labSvg('text', { x: 40, y: 74, 'font-size': 16, fill: '#615d59' }, job.sub));
+  out.appendChild(_labSvg('text', { x: 40, y: h - 18, 'font-size': 16, fill: '#615d59' }, job.warn));
+  _labSaveFile(new Blob([new XMLSerializer().serializeToString(out)], { type: 'image/svg+xml' }), job.file + '.svg');
+  showToast('This browser would not make a JPEG, so the map was saved as an SVG picture. Chrome or Edge can save a JPEG.', { duration: 9000 });
 }
 function _labDrawJpeg(limit) {
   var svg = document.getElementById('lab-svg');
   if (!svg) return;
-  function fail() { showToast('Could not create the picture. Try again.', { type: 'error' }); }
   var map = _labMapName || 'Lab Map', ext = _labExtent(), now = new Date();
   var day = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
   var view = _labVlan != null ? 'VLAN ' + _labVlan : _labLayer === 'data' ? 'Data' : _labLayer === 'mgmt' ? 'Management' : 'Everything';
+  var job = {
+    ext: ext, title: map, pic: _labSnapshotSvg(svg),
+    sub: view + ' view  \u00b7  ' + (_labSimple() ? 'Simple' : 'Details') + '  \u00b7  ' + fmtDate(day),
+    warn: 'GulfIT internal. Contains lab network details, so share with care.',
+    file: map.replace(/[^A-Za-z0-9 _-]/g, '').trim() + ' - ' + view + ' - ' + day
+  };
+  job.pic.removeAttribute('style');
+  job.pic.setAttribute('viewBox', '0 0 ' + ext.w + ' ' + ext.h);
+  if (!_labCanvasReadable()) return _labSaveSvg(job);
+
   var scale = Math.min(2, limit / ext.w, limit / (ext.h + 136)), w = Math.round(ext.w * scale), h = Math.round(ext.h * scale);
   var head = Math.round(92 * scale), foot = Math.round(44 * scale);
-  var pic = _labSnapshotSvg(svg);
-  pic.removeAttribute('style');
-  pic.setAttribute('viewBox', '0 0 ' + ext.w + ' ' + ext.h);
-  pic.setAttribute('width', w); pic.setAttribute('height', h);
+  job.pic.setAttribute('width', w); job.pic.setAttribute('height', h);
+  function giveUp() { _labSaveSvg(job); }
   var img = new Image();
-  img.onerror = fail;
+  img.onerror = giveUp;
   img.onload = function() {
     // willReadFrequently keeps the drawing in normal memory, off the graphics card.
     var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
     c.width = w; c.height = h + head + foot;
-    if (!x) return fail();
+    if (!x) return giveUp();
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
     x.drawImage(img, 0, head, w, h);
     x.fillStyle = '#0d0d0d'; x.font = '700 ' + 30 * scale + 'px ' + LAB_EXPORT_FONT;
-    x.fillText(map, 40 * scale, 46 * scale);
+    x.fillText(job.title, 40 * scale, 46 * scale);
     x.fillStyle = '#615d59'; x.font = '400 ' + 16 * scale + 'px ' + LAB_EXPORT_FONT;
-    x.fillText(view + ' view  \u00b7  ' + (_labSimple() ? 'Simple' : 'Details') + '  \u00b7  ' + fmtDate(day), 40 * scale, 74 * scale);
-    x.fillText('GulfIT internal. Contains lab network details, so share with care.', 40 * scale, head + h + 26 * scale);
+    x.fillText(job.sub, 40 * scale, 74 * scale);
+    x.fillText(job.warn, 40 * scale, head + h + 26 * scale);
     c.toBlob(function(blob) {
-      if (!blob) return fail();
+      if (!blob) return giveUp();
       _labCheckJpeg(blob, function(ok) {
-        if (!ok && limit > 2048) return _labDrawJpeg(2048);   // try again, smaller
-        var a = document.createElement('a'), url = URL.createObjectURL(blob);
-        a.href = url;
-        a.download = map.replace(/[^A-Za-z0-9 _-]/g, '').trim() + ' - ' + view + ' - ' + day + '.jpg';
-        document.body.appendChild(a); a.click(); a.remove();
-        setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-        if (ok) showToast('Saved ' + a.download);
-        else showToast('This browser may have saved a blank or green picture. If so, export from Edge or Chrome.', { type: 'error' });
+        if (!ok) return limit > 2048 ? _labDrawJpeg(2048) : giveUp();
+        _labSaveFile(blob, job.file + '.jpg');
+        showToast('Saved ' + job.file + '.jpg');
       });
     }, 'image/jpeg', 0.92);
   };
-  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(pic));
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(job.pic));
 }
 
 // == SSH SETUP ==
