@@ -1270,16 +1270,31 @@ function labExportJpeg() {
   if (!document.getElementById('lab-svg') || !LAB_DEVICES.length) { showToast('There is no map to export yet.', { type: 'error' }); return; }
   if (typeof labMotionStop === 'function') labMotionStop();
   // Wait for the stopped animation and its fades to settle.
-  setTimeout(_labDrawJpeg, 350);
+  setTimeout(function(){ _labDrawJpeg(4096); }, 350);
 }
-function _labDrawJpeg() {
+// Some graphics cards turn a very large picture into a solid colour (seen as
+// all green), so read the file back and make sure its white margin is white.
+function _labCheckJpeg(blob, done) {
+  var url = URL.createObjectURL(blob), im = new Image();
+  function end(ok) { URL.revokeObjectURL(url); done(ok); }
+  im.onerror = function(){ end(false); };
+  im.onload = function() {
+    var c = document.createElement('canvas'); c.width = c.height = 4;
+    var x = c.getContext('2d', { willReadFrequently: true });
+    x.drawImage(im, 0, 0, 4, 4, 0, 0, 4, 4);
+    var p = x.getImageData(0, 0, 1, 1).data;
+    end(p[0] > 225 && p[1] > 225 && p[2] > 225);
+  };
+  im.src = url;
+}
+function _labDrawJpeg(limit) {
   var svg = document.getElementById('lab-svg');
   if (!svg) return;
   function fail() { showToast('Could not create the picture. Try again.', { type: 'error' }); }
   var map = _labMapName || 'Lab Map', ext = _labExtent(), now = new Date();
   var day = now.getFullYear() + '-' + ('0' + (now.getMonth() + 1)).slice(-2) + '-' + ('0' + now.getDate()).slice(-2);
   var view = _labVlan != null ? 'VLAN ' + _labVlan : _labLayer === 'data' ? 'Data' : _labLayer === 'mgmt' ? 'Management' : 'Everything';
-  var scale = Math.min(2, 7000 / ext.w, 7000 / ext.h), w = Math.round(ext.w * scale), h = Math.round(ext.h * scale);
+  var scale = Math.min(2, limit / ext.w, limit / (ext.h + 136)), w = Math.round(ext.w * scale), h = Math.round(ext.h * scale);
   var head = Math.round(92 * scale), foot = Math.round(44 * scale);
   var pic = _labSnapshotSvg(svg);
   pic.removeAttribute('style');
@@ -1288,7 +1303,8 @@ function _labDrawJpeg() {
   var img = new Image();
   img.onerror = fail;
   img.onload = function() {
-    var c = document.createElement('canvas'), x = c.getContext('2d');
+    // willReadFrequently keeps the drawing in normal memory, off the graphics card.
+    var c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
     c.width = w; c.height = h + head + foot;
     if (!x) return fail();
     x.fillStyle = '#ffffff'; x.fillRect(0, 0, c.width, c.height);
@@ -1300,12 +1316,16 @@ function _labDrawJpeg() {
     x.fillText('GulfIT internal. Contains lab network details, so share with care.', 40 * scale, head + h + 26 * scale);
     c.toBlob(function(blob) {
       if (!blob) return fail();
-      var a = document.createElement('a'), url = URL.createObjectURL(blob);
-      a.href = url;
-      a.download = map.replace(/[^A-Za-z0-9 _-]/g, '').trim() + ' - ' + view + ' - ' + day + '.jpg';
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
-      showToast('Saved ' + a.download);
+      _labCheckJpeg(blob, function(ok) {
+        if (!ok && limit > 2048) return _labDrawJpeg(2048);   // try again, smaller
+        var a = document.createElement('a'), url = URL.createObjectURL(blob);
+        a.href = url;
+        a.download = map.replace(/[^A-Za-z0-9 _-]/g, '').trim() + ' - ' + view + ' - ' + day + '.jpg';
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+        if (ok) showToast('Saved ' + a.download);
+        else showToast('This browser may have saved a blank or green picture. If so, export from Edge or Chrome.', { type: 'error' });
+      });
     }, 'image/jpeg', 0.92);
   };
   img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(pic));
